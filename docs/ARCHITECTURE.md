@@ -143,12 +143,17 @@ request key and the URL change together and a reset cancels any pending write.
 - `applyServerErrors` maps `ApiError.fieldErrors` onto fields (focusing the first one). Everything else goes to `errors.root.server`, rendered by `FormRootError`; RHF clears root errors on the next `handleSubmit`.
 - `SubmitButton` is disabled while the mutation is pending, so a double click can't submit twice.
 
-### 17. CSV export on the client
+### 17. Exports run in the browser
 
-`src/lib/export.ts` builds RFC 4180 CSV (CRLF, quoting) with a UTF-8 BOM so Excel reads
-non-ASCII text, and prefixes cells that start with `= + - @` to stop formula injection.
-It runs in the browser, so it works with a static export. Excel files need a library (for
-example `exceljs`); `DataTableExportButton` already accepts an `"xlsx"` format slot.
+`src/lib/export.ts` exports rows as CSV, Excel or PDF from one column description
+(`ExportColumn`: header, raw value, optional `type` and `width`). Everything runs on the
+client, so it works with a static export and needs no backend endpoint.
+
+- **CSV**: RFC 4180 (CRLF, quoting), UTF-8 BOM so Excel reads non-ASCII text, and a `'` prefix on cells starting with `= + - @` to stop formula injection.
+- **Excel** (`export-xlsx.ts`, `write-excel-file`): numbers stay numbers with display formats (`"Rp" #,##0`), dates are Excel dates, the header row is bold and frozen. Text cells are typed as strings, so formula-like text is never run. Excel dates have no time zone, so values are converted to the site's wall-clock time (`toWallClockDate`) first.
+- **PDF** (`export-pdf.ts`, `jspdf` + `jspdf-autotable`): A4, landscape above five columns, a heading and a subtitle (the applied filters), the header repeated on every page, "Page 1 of 3" footers. Values are formatted with the site locale.
+- The Excel and PDF modules are loaded with `import()` only when the user exports, so they don't weigh on page loads.
+- `write-excel-file` was chosen over `exceljs`: it is a fraction of the size and actively maintained, and the template needs one styled sheet, not workbook editing.
 
 ### 18. Detail and form state in the URL
 
@@ -220,6 +225,8 @@ changed data on another page navigates with in-app links rather than `page.goto`
 - **`src/components/ui/checkbox.tsx` was edited** to show a minus icon when indeterminate (select-all with some rows selected). Re-apply after a `shadcn add checkbox --overwrite`.
 - **`crypto.randomUUID()` only exists in secure contexts** (HTTPS and `localhost`). A static export opened over plain HTTP on a LAN address would crash on it; the mocks build ids from `Date.now()` instead.
 - **Recharts inside a card**: give `ChartContainer` an explicit height class (`aspect-auto h-72`) that includes the axis labels, or the card grows a nested scrollbar. Set `isAnimationActive={false}` for data that refetches often.
+- **PDF fonts**: jsPDF's built-in Helvetica covers Latin scripts (Indonesian included) but not Arabic, CJK and others; embed a TTF with `doc.addFileToVFS` / `doc.addFont` for those. Intl output contains non-breaking and narrow spaces, which `formatExportValue` turns into plain spaces for the same reason.
+- **End-to-end tests on a laptop**: too many parallel browsers starve the CPU and tests time out at random. Local runs use 25% of the cores; CI uses 2 workers and 2 retries.
 - **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
 - **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
 - **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.

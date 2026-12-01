@@ -12,6 +12,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 4. DataTable engine & forms    | Done   |
 | 5. Reference features          | Done   |
 | 6. Automated tests & CI        | Done   |
+| 7. Excel & PDF export          | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -74,14 +75,22 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 
 ## 6. Automated tests & CI (done)
 
-- **Vitest** (`vitest.config.mts`, `npm test`): 66 unit tests next to the code, for `api-client` (URL and body building, auth and tenant headers, error normalization, timeouts, aborts, single refresh for concurrent 401s, interceptors), `permissions`, `list-query`, `form`, `export`, `query-client` retry policy, kiosk `pricing`, the item form schema and `createMockFetch`. Part of `npm run check`.
+- **Vitest** (`vitest.config.mts`, `npm test`): 66 unit tests at the time (77 after the export work) next to the code, for `api-client` (URL and body building, auth and tenant headers, error normalization, timeouts, aborts, single refresh for concurrent 401s, interceptors), `permissions`, `list-query`, `form`, `export`, `query-client` retry policy, kiosk `pricing`, the item form schema and `createMockFetch`. Part of `npm run check`.
 - **Playwright** (`playwright.config.ts`, `e2e/`, `npm run test:e2e`): 35 tests run against both the `server` build and the static `export` (70 runs): auth and redirects, permissions, shell (command palette, sidebar, theme, 404, mobile drawer, kiosk shell), items table URL state and CSV exports, item CRUD, kiosk cart, checkout and rollback, dashboard. Each test fails on any console error.
 - **`scripts/serve-export.mjs`** (`npm run start:export`): zero-dependency local preview of the static export, also used by the end-to-end tests.
 - **GitHub Actions** (`.github/workflows/ci.yml`): check, unit tests, both builds and the end-to-end suite on every push to `master` and on pull requests; the Playwright report is uploaded as an artifact.
 
+## 7. Excel & PDF export (done)
+
+- **`src/lib/export.ts`**: `exportRows(format, rows, columns, options)` for CSV, Excel and PDF; `ExportColumn` gained `type` (`text`, `number`, `currency`, `date`, `datetime`) and `width`; shared helpers `formatExportValue`, `toWallClockDate`, `EXPORT_FORMAT_LABELS`.
+- **`src/lib/export-xlsx.ts`** (`write-excel-file`) and **`src/lib/export-pdf.ts`** (`jspdf`, `jspdf-autotable`), loaded on demand.
+- **`DataTableExportButton`** offers all three formats by default.
+- **`/items`**: the toolbar exports every matching row and the bulk action bar the selection, each as CSV, Excel or PDF; the PDF subtitle lists the search, filters and row count.
+- **Tests**: 11 unit tests (cell types, time zone, PDF table, sheet names, and real `.xlsx` and `.pdf` files generated in Node); the end-to-end export test downloads all three formats in both build modes.
+
 ## Later (not scheduled)
 
-- **Excel and PDF export** for tables and reports: `.xlsx` through a library such as `exceljs`, PDF through a client-side generator so it also works in static exports. The export button already takes several formats.
+- Dashboard report export (KPIs and both charts' data as an Excel workbook or a PDF report), on top of `exportRows`.
 - `deploy/docker/Dockerfile` for the `standalone` build.
 - Offline queue for kiosk sales (the online indicator exists; orders would wait in IndexedDB).
 - i18n: UI strings are English, formats are `id-ID`.

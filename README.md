@@ -34,7 +34,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 5. **Validated Environment:** All environment variables are parsed with Zod at build time; an invalid value fails the build.
 6. **Design Tokens:** A neutral light/dark palette, status colors, a colorblind-safe chart palette, and density (`data-density`) and touch (`data-touch`) modes for ERP tables and kiosk screens.
 7. **Query Conventions:** Toast feedback through typed React Query `meta`, and no retries for client errors (4xx) or mutations.
-8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and CSV export.
+8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and export to CSV, Excel and PDF.
 9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
 10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart and optimistic checkout, all running on the in-browser mock API so you can try every flow before a backend exists.
 11. **Tested in Every Build Mode:** Unit tests for the core library and an end-to-end suite that runs every user flow against both the server build and the static export, on every push.
@@ -72,7 +72,7 @@ sandrone/
 │   ├── features/
 │   │   ├── auth/            # Session store, login/logout hooks, API, schemas, forms, mock handlers
 │   │   ├── dashboard/       # KPI tiles, revenue and category charts, period filter
-│   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, CSV export
+│   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, exports
 │   │   └── kiosk/           # Touch product grid, cart (Zustand), optimistic checkout, receipt
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
 │   ├── lib/                 # api-client, permissions, query-client, list-query, form, export, schemas, utils
@@ -284,7 +284,25 @@ const table = useDataTable({
 />;
 ```
 
-Columns opt in through `meta`: `label` (menus), `filterOptions` (turns the column into a faceted filter) and `className` (e.g. `text-right`). The query-string convention lives in `src/lib/list-query.ts`; change it there to match your backend. See `src/features/items/` for a full example, including CSV export with `exportCsv` from `@/lib/export`.
+Columns opt in through `meta`: `label` (menus), `filterOptions` (turns the column into a faceted filter) and `className` (e.g. `text-right`). The query-string convention lives in `src/lib/list-query.ts`; change it there to match your backend. See `src/features/items/` for a full example.
+
+### Export (CSV, Excel, PDF)
+
+Describe the columns once; `type` keeps numbers and dates real in Excel and formats them in the PDF:
+
+```ts
+const columns: ExportColumn<Item>[] = [
+  { header: "Name", value: (item) => item.name, width: 32 },
+  { header: "Price", value: (item) => item.price, type: "currency" },
+  { header: "Updated at", value: (item) => item.updatedAt, type: "datetime" },
+];
+
+<DataTableExportButton
+  onExport={(format) => exportRows(format, rows, columns, { filename: "items", title: "Items" })}
+/>
+```
+
+`DataTableExportButton` offers CSV, Excel and PDF by default (pass `formats` to limit them). Excel files keep amounts as numbers with an `Rp` format and dates as Excel dates in the site's time zone; PDFs are A4 tables with the header repeated on every page and page numbers. Everything is generated in the browser, so it also works in a static export, and the Excel and PDF libraries load only when someone exports.
 
 ### Forms
 
@@ -350,7 +368,7 @@ Each feature's endpoints live in its `api.ts`, and responses are validated by it
 
 ## Testing
 
-- **Unit tests (Vitest)** sit next to the code they test (`src/lib/api-client.test.ts`) and cover framework-free code: the API client, permissions, list query, forms, CSV export, pricing, schemas and the mock backend. They run in Node in about a second, as part of `npm run check`.
+- **Unit tests (Vitest)** sit next to the code they test (`src/lib/api-client.test.ts`) and cover framework-free code: the API client, permissions, list query, forms, CSV, Excel and PDF export, pricing, schemas and the mock backend. They run in Node in about a second, as part of `npm run check`.
 - **End-to-end tests (Playwright)** in `e2e/` drive the real app in a browser against production builds, once for the `server` build and once for the static `export`, because core features must work in both. Every test also fails on any console error.
 
 ```bash

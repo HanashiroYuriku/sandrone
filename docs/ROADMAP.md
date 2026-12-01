@@ -17,6 +17,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 9. Dependency hygiene          | Done   |
 | 10. Offline kiosk sales        | Done   |
 | 11. Internationalization       | Done   |
+| 12. Dashboard report export    | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -126,6 +127,13 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **Validation and errors**: Zod messages and the API client's own errors are message keys, translated where shown; requests send `Accept-Language`.
 - **Tests**: unit tests for lookups, placeholders, plurals, key detection and that both dictionaries have the same keys and placeholders; end-to-end tests for an Indonesian browser, switching from the user menu, sign-in page and command palette, and the choice surviving a reload. The existing suite runs in English.
 
+## 12. Dashboard report export (done)
+
+- **`exportReport(format, sections, options)`** and **`reportSection(title, rows, columns)`** in `src/lib/export.ts`: several tables in one file. Excel gets one sheet per section (unique names, frozen header), PDF one heading and table per section, continuing across pages with repeated headers. New `percent` value type (Excel `0.0%`, PDF "12,4%").
+- **Dashboard**: an **Export** button next to the period (Excel or PDF) with three sections: KPI summary against the previous period, daily revenue, sales by category with each category's share. Text and dates follow the active language; amounts stay numbers.
+- PDF footers ("Page 1 of 3", "Exported …") are translated.
+- **Tests**: unit tests for the report content (KPI changes, shares, both languages), multi-sheet workbooks and multi-section PDFs; an end-to-end test downloads both formats in both build modes.
+
 ## Later (not scheduled)
 
-- Dashboard report export (KPIs and both charts' data as an Excel workbook or a PDF report), on top of `exportRows`.
+Nothing scheduled. Ideas: charts as images in the PDF report, scheduled email reports (needs a backend), more languages.

@@ -72,7 +72,7 @@ sandrone/
 │   ├── config/              # env.ts (Zod-validated env), site.ts, navigation.ts (menu + access rules)
 │   ├── features/
 │   │   ├── auth/            # Session store, login/logout hooks, API, schemas, forms, mock handlers
-│   │   ├── dashboard/       # KPI tiles, revenue and category charts, period filter
+│   │   ├── dashboard/       # KPI tiles, revenue and category charts, period filter, report export
 │   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, exports
 │   │   └── kiosk/           # Touch product grid, cart, optimistic checkout, offline queue (IndexedDB)
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
@@ -323,6 +323,19 @@ const columns: ExportColumn<Item>[] = [
 ```
 
 `DataTableExportButton` offers CSV, Excel and PDF by default (pass `formats` to limit them). Excel files keep amounts as numbers with an `Rp` format and dates as Excel dates in the site's time zone; PDFs are A4 tables with the header repeated on every page and page numbers. Everything is generated in the browser, so it also works in a static export, and the Excel and PDF libraries load only when someone exports.
+
+For a report made of several tables, build a section per table and export them together: an Excel workbook gets one sheet per section, a PDF one heading and table per section. The dashboard's **Export** button works this way (`src/features/dashboard/report.ts`):
+
+```ts
+await exportReport(
+  "xlsx",
+  [
+    reportSection(t("dashboard.export.summary"), kpiRows, kpiColumns),
+    reportSection(t("dashboard.revenueChart.table"), daily, dailyColumns),
+  ],
+  { filename: "dashboard-30d", title: t("dashboard.export.title") },
+);
+```
 
 ### Forms
 

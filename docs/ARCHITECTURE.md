@@ -155,6 +155,7 @@ client, so it works with a static export and needs no backend endpoint.
 - **CSV**: RFC 4180 (CRLF, quoting), UTF-8 BOM so Excel reads non-ASCII text, and a `'` prefix on cells starting with `= + - @` to stop formula injection.
 - **Excel** (`export-xlsx.ts`, `write-excel-file`): numbers stay numbers with display formats (`"Rp" #,##0`), dates are Excel dates, the header row is bold and frozen. Text cells are typed as strings, so formula-like text is never run. Excel dates have no time zone, so values are converted to the site's wall-clock time (`toWallClockDate`) first.
 - **PDF** (`export-pdf.ts`, `jspdf` + `jspdf-autotable`): A4, landscape above five columns, a heading and a subtitle (the applied filters), the header repeated on every page, "Page 1 of 3" footers. Values are formatted with the site locale.
+- **Reports** (`exportReport`, `reportSection`): several tables in one file, one Excel sheet or one PDF section each. Sections resolve their cells up front, so tables with different row types can share a report.
 - The Excel and PDF modules are loaded with `import()` only when the user exports, so they don't weigh on page loads.
 - `write-excel-file` was chosen over `exceljs`: it is a fraction of the size and actively maintained, and the template needs one styled sheet, not workbook editing.
 

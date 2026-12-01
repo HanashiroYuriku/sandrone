@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { DownloadIcon, PackageIcon, Trash2Icon } from "lucide-react";
+import { PackageIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/data-table/data-table";
@@ -9,7 +9,10 @@ import { DataTableActionBar } from "@/components/data-table/data-table-action-ba
 import { DataTableExportButton } from "@/components/data-table/data-table-export-button";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { useDataTableState } from "@/components/data-table/use-data-table-state";
+import {
+  useDataTableState,
+  type DataTableState,
+} from "@/components/data-table/use-data-table-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -18,11 +21,34 @@ import { ITEM_EXPORT_LIMIT, itemQueries, itemsApi } from "@/features/items/api";
 import { NewItemButton } from "@/features/items/components/new-item-button";
 import { useDeleteItems } from "@/features/items/hooks";
 import { itemColumns, itemExportColumns } from "@/features/items/components/item-columns";
-import { ITEM_FILTER_KEYS, type Item } from "@/features/items/schemas";
-import { datedFilename, exportCsv } from "@/lib/export";
+import {
+  ITEM_CATEGORY_LABELS,
+  ITEM_FILTER_KEYS,
+  ITEM_STATUS_LABELS,
+  type Item,
+} from "@/features/items/schemas";
+import { datedFilename, exportRows, type ExportFormat } from "@/lib/export";
 import { formatNumber } from "@/lib/utils";
 
 const NO_ITEMS: Item[] = [];
+
+const FILTER_LABELS: Record<string, { label: string; values: Record<string, string> }> = {
+  status: { label: "Status", values: ITEM_STATUS_LABELS },
+  category: { label: "Category", values: ITEM_CATEGORY_LABELS },
+};
+
+/** "Search "kopi" · Status: Active, Draft · 23 items", printed under the PDF heading. */
+function describeView(state: DataTableState, total: number): string {
+  const parts: string[] = [];
+  if (state.search) parts.push(`Search "${state.search}"`);
+  for (const [key, values] of Object.entries(state.filters)) {
+    const filter = FILTER_LABELS[key];
+    const names = values.map((value) => filter?.values[value] ?? value);
+    parts.push(`${filter?.label ?? key}: ${names.join(", ")}`);
+  }
+  parts.push(`${formatNumber(total)} ${total === 1 ? "item" : "items"}`);
+  return parts.join(" · ");
+}
 
 export function ItemsTable() {
   const state = useDataTableState({
@@ -45,9 +71,13 @@ export function ItemsTable() {
   const removeMany = useDeleteItems();
 
   /** Exports every row matching the current search and filters, not just this page. */
-  async function exportMatching() {
+  async function exportMatching(format: ExportFormat) {
     const result = await itemsApi.list({ ...state.params, page: 1, pageSize: ITEM_EXPORT_LIMIT });
-    exportCsv(datedFilename("items"), result.data, itemExportColumns);
+    await exportRows(format, result.data, itemExportColumns, {
+      filename: datedFilename("items"),
+      title: "Items",
+      subtitle: describeView(state, result.meta.total),
+    });
     if (result.meta.total > result.data.length) {
       toast.warning(`Exported the first ${formatNumber(result.data.length)} items`, {
         description: `${formatNumber(result.meta.total)} match. Narrow the filters to export the rest.`,
@@ -87,21 +117,21 @@ export function ItemsTable() {
         <DataTableActionBar table={table}>
           {(rows) => (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  exportCsv(
-                    datedFilename("items-selected"),
+              <DataTableExportButton
+                onExport={async (format) => {
+                  await exportRows(
+                    format,
                     rows.map((row) => row.original),
                     itemExportColumns,
+                    {
+                      filename: datedFilename("items-selected"),
+                      title: "Items",
+                      subtitle: `${formatNumber(rows.length)} selected items`,
+                    },
                   );
                   toast.success(`Exported ${formatNumber(rows.length)} items`);
                 }}
-              >
-                <DownloadIcon aria-hidden />
-                Export
-              </Button>
+              />
               {canDelete ? (
                 <ConfirmDialog
                   title={`Delete ${formatNumber(rows.length)} items?`}

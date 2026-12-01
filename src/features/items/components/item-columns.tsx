@@ -117,13 +117,20 @@ export const itemColumns: ColumnDef<Item>[] = [
   },
 ];
 
-/** Columns of the CSV export: raw values, so spreadsheets can sum and sort them. */
+/**
+ * Columns of the CSV, Excel and PDF exports. Values stay raw (numbers, ISO dates); `type`
+ * tells Excel to keep them as numbers and dates, and PDF how to format them.
+ */
 export const itemExportColumns: ExportColumn<Item>[] = [
   { header: "SKU", value: (item) => item.sku },
-  { header: "Name", value: (item) => item.name },
+  { header: "Name", value: (item) => item.name, width: 32 },
   { header: "Category", value: (item) => ITEM_CATEGORY_LABELS[item.category] },
   { header: "Status", value: (item) => ITEM_STATUS_LABELS[item.status] },
-  { header: "Price", value: (item) => item.price },
-  { header: "Stock", value: (item) => (item.category === "service" ? null : item.stock) },
-  { header: "Updated at", value: (item) => item.updatedAt },
+  { header: "Price", value: (item) => item.price, type: "currency" },
+  {
+    header: "Stock",
+    value: (item) => (item.category === "service" ? null : item.stock),
+    type: "number",
+  },
+  { header: "Updated at", value: (item) => item.updatedAt, type: "datetime" },
 ];

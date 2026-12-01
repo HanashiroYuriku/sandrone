@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  // An admin/ERP app has nothing for search engines. Remove for a public site (and
+  // src/app/robots.ts with it).
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

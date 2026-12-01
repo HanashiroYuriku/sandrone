@@ -28,10 +28,30 @@ function resolveBuildOutput(value: string | undefined): BuildOutput {
 
 const buildOutput = resolveBuildOutput(process.env.BUILD_OUTPUT);
 
+/**
+ * Baseline security headers for the Node.js server modes. A static export has no server
+ * to send them: configure the host instead (deploy/docker/nginx.conf does the same).
+ * A Content-Security-Policy depends on your API and asset domains, so it is left to each
+ * project; add it here once you know them.
+ */
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Don't advertise the framework in every response.
+  poweredByHeader: false,
   // Don't let `next dev` generate AGENTS.md instruction files in the project root.
   agentRules: false,
+  ...(buildOutput !== "export" && {
+    async headers() {
+      return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    },
+  }),
   ...(buildOutput === "standalone" && { output: "standalone" }),
   ...(buildOutput === "export" && {
     output: "export",

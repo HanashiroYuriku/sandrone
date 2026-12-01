@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -109,31 +109,56 @@ test("a search without matches shows No results", async ({ app, page }) => {
   await expect(page.getByText("No results")).toBeVisible();
 });
 
-test("selection, bulk action bar and CSV exports", async ({ app, page }) => {
+/** Opens an Export menu, picks a format and returns the downloaded file. */
+async function download(page: Page, menu: Locator, format: RegExp) {
+  await menu.click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: format }).click(),
+  ]);
+  return { name: file.suggestedFilename(), bytes: await readFile((await file.path()) ?? "") };
+}
+
+test("selection, bulk action bar and exports", async ({ app, page }) => {
   await page.getByRole("checkbox", { name: "Select row" }).nth(0).click();
   await page.getByRole("checkbox", { name: "Select row" }).nth(1).click();
   const bar = page.getByRole("toolbar", { name: "Bulk actions" });
   await expect(bar).toContainText("2 selected");
+  const barExport = bar.getByRole("button", { name: "Export", exact: true });
 
-  const [selected] = await Promise.all([
-    page.waitForEvent("download"),
-    bar.getByRole("button", { name: "Export", exact: true }).click(),
-  ]);
-  expect(selected.suggestedFilename()).toMatch(/^items-selected-\d{4}-\d{2}-\d{2}\.csv$/);
-  const selectedCsv = await readFile((await selected.path()) ?? "", "utf8");
-  const lines = selectedCsv.replace(/^﻿/, "").split("\r\n");
+  const csv = await download(page, barExport, /CSV/);
+  expect(csv.name).toMatch(/^items-selected-\d{4}-\d{2}-\d{2}\.csv$/);
+  const lines = csv.bytes
+    .toString("utf8")
+    .replace(/^\uFEFF/, "")
+    .split("\r\n");
   expect(lines[0]).toBe("SKU,Name,Category,Status,Price,Stock,Updated at");
   expect(lines).toHaveLength(3);
+
+  const xlsx = await download(page, barExport, /Excel/);
+  expect(xlsx.name).toMatch(/^items-selected-.*\.xlsx$/);
+  // An .xlsx file is a ZIP package.
+  expect(xlsx.bytes.subarray(0, 2).toString("latin1")).toBe("PK");
+
+  const pdf = await download(page, barExport, /PDF/);
+  expect(pdf.name).toMatch(/^items-selected-.*\.pdf$/);
+  expect(pdf.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
   await page.getByRole("button", { name: "Next page" }).click();
   await app.expectParam("page", "2");
   await expect(bar).toHaveCount(0);
 
-  const [all] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export" }).first().click(),
-  ]);
-  const allCsv = await readFile((await all.path()) ?? "", "utf8");
-  expect(allCsv.startsWith("﻿")).toBe(true);
+  // The toolbar exports every matching row, not just the page.
+  const toolbarExport = page.getByRole("button", { name: "Export" }).first();
+  const all = await download(page, toolbarExport, /CSV/);
+  const allCsv = all.bytes.toString("utf8");
+  expect(allCsv.startsWith("\uFEFF")).toBe(true);
   expect(allCsv.split("\r\n")).toHaveLength(129);
+
+  const report = await download(page, toolbarExport, /PDF/);
+  const text = report.bytes.toString("latin1");
+  expect(text.startsWith("%PDF-")).toBe(true);
+  // 128 rows in landscape A4: several pages, numbered in the footer.
+  expect(text).toMatch(/\(Page 1 of [2-9]\)/);
+  await expect(app.toast("Exported 128 items")).toBeVisible();
 });

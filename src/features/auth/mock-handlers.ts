@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/features/auth/schemas";
 import { forgotPasswordFormSchema, loginFormSchema } from "@/features/auth/schemas";
+import { hasPermission, type Permission } from "@/lib/permissions";
 import { type MockHandler, mockError, mockJson, mockNoContent } from "@/mocks/mock-fetch";
 
 /** Demo accounts for the mock API. Every account uses the password below. */
@@ -65,6 +66,25 @@ export function getMockUser(request: Request): AuthUser | undefined {
     return findUser(userId);
   }
   return findUser(window.localStorage.getItem(COOKIE_SESSION_KEY) ?? undefined);
+}
+
+/**
+ * Guards a mock endpoint the way a real backend must: 401 without a session, 403
+ * without the permission. Returns the user, or the error response to send back.
+ *
+ *   const auth = requireMockPermission(request, "items.read");
+ *   if (auth instanceof Response) return auth;
+ */
+export function requireMockPermission(
+  request: Request,
+  permission: Permission,
+): AuthUser | Response {
+  const user = getMockUser(request);
+  if (!user) return mockError(401, "Not signed in.");
+  if (!hasPermission(user, permission)) {
+    return mockError(403, "You don't have permission to do this.", { code: "FORBIDDEN" });
+  }
+  return user;
 }
 
 export const authMockHandlers: MockHandler[] = [

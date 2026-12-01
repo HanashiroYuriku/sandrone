@@ -1,15 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { PackageIcon } from "lucide-react";
 
+import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { AccessDenied } from "@/components/guards/access-denied";
 import { PermissionGuard } from "@/components/guards/permission-guard";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { PageHeader } from "@/components/shared/page-header";
+import { ItemsTable } from "@/features/items/components/items-table";
 
 export const metadata: Metadata = {
   title: "Items",
@@ -18,19 +14,11 @@ export const metadata: Metadata = {
 export default function ItemsPage() {
   return (
     <PermissionGuard permission="items.read" fallback={<AccessDenied />}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Items</h1>
-        <p className="text-sm text-muted-foreground">Manage the products and services you sell.</p>
-      </div>
-      <Empty className="border border-dashed">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <PackageIcon />
-          </EmptyMedia>
-          <EmptyTitle>No items yet</EmptyTitle>
-          <EmptyDescription>Items you add to the catalog are listed here.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <PageHeader title="Items" description="Manage the products and services you sell." />
+      {/* The table reads its state from the URL; Suspense lets static pages prerender. */}
+      <Suspense fallback={<DataTableSkeleton columnCount={7} />}>
+        <ItemsTable />
+      </Suspense>
     </PermissionGuard>
   );
 }

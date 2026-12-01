@@ -6,8 +6,9 @@ import { expect, rupiah, test } from "./fixtures";
 
 const products = (page: Page) => page.getByRole("list", { name: "Products" }).getByRole("button");
 const cart = (page: Page) => page.getByRole("complementary", { name: "Current order" });
+/** The product name: the second line of the tile (after the category). */
 const productName = async (tile: ReturnType<typeof products>) =>
-  ((await tile.getAttribute("aria-label")) ?? "").replace(/^Add /, "").split(",")[0] ?? "";
+  (await tile.locator("p").nth(1).innerText()).trim();
 
 test.describe("kiosk", () => {
   test.beforeEach(async ({ app, page }) => {
@@ -21,7 +22,7 @@ test.describe("kiosk", () => {
     await app.expectParam("category", "beverage");
     const categories = await page
       .getByRole("list", { name: "Products" })
-      .locator("li button > div:first-child > p:first-child")
+      .locator("li button > div:first-child > p:first-of-type")
       .allInnerTexts();
     expect(categories.length).toBeGreaterThan(0);
     expect(categories.every((category) => category === "Beverage")).toBe(true);

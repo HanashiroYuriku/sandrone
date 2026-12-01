@@ -56,7 +56,7 @@ test.describe("switching language", () => {
 
   test("from the sign-in page", async ({ app, page }) => {
     await app.goto("/login");
-    await page.getByRole("button", { name: "Change language" }).click();
+    await page.getByRole("button", { name: /^Change language/ }).click();
     await page.getByRole("menuitemradio", { name: "Bahasa Indonesia" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Masuk");
     await expect(page.getByLabel("Kata sandi", { exact: true })).toBeVisible();

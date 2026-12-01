@@ -31,3 +31,7 @@ updates:
       interval: monthly
     commit-message:
       prefix: chore
+    groups:
+      # One PR for every action update, majors included: CI checks them all together.
+      github-actions:
+        patterns: ["*"]

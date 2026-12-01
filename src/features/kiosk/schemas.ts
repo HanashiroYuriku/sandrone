@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+import { itemCategorySchema } from "@/features/items/schemas";
+import { dataSchema } from "@/lib/schemas";
+
+/** A sellable catalog entry as the kiosk sees it. */
+export const productSchema = z.object({
+  id: z.string().min(1),
+  sku: z.string().min(1),
+  name: z.string().min(1),
+  category: itemCategorySchema,
+  price: z.number().nonnegative(),
+  /** `null` when stock isn't tracked (services). */
+  stock: z.number().int().nullable(),
+});
+
+export const productsResponseSchema = dataSchema(z.array(productSchema));
+
+export type Product = z.infer<typeof productSchema>;
+
+export const PAYMENT_METHODS = ["cash", "card", "qris"] as const;
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  card: "Card",
+  qris: "QRIS",
+};
+
+/** Body of POST /orders. Prices are not sent: the server prices the order itself. */
+export const checkoutSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        quantity: z.number().int().min(1).max(999),
+      }),
+    )
+    .min(1, "The cart is empty."),
+  paymentMethod: paymentMethodSchema,
+});
+
+export type CheckoutPayload = z.infer<typeof checkoutSchema>;
+
+export const orderSchema = z.object({
+  id: z.string().min(1),
+  /** Short number printed on the receipt, e.g. "A-1042". */
+  number: z.string().min(1),
+  subtotal: z.number(),
+  tax: z.number(),
+  total: z.number(),
+  itemCount: z.number().int(),
+  paymentMethod: paymentMethodSchema,
+  createdAt: z.iso.datetime(),
+});
+
+export const orderResponseSchema = dataSchema(orderSchema);
+
+export type Order = z.infer<typeof orderSchema>;

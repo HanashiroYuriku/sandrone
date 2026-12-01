@@ -1,0 +1,197 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  LoaderCircleIcon,
+  MinusIcon,
+  PlusIcon,
+  ShoppingCartIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { kioskQueries } from "@/features/kiosk/api";
+import { ReceiptDialog } from "@/features/kiosk/components/receipt-dialog";
+import { useCheckout } from "@/features/kiosk/hooks";
+import { TAX_RATE } from "@/features/kiosk/pricing";
+import {
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  type Order,
+  type PaymentMethod,
+} from "@/features/kiosk/schemas";
+import { useCartStore, useCartTotals, type CartLine } from "@/features/kiosk/store";
+import { formatCurrency, formatNumber } from "@/lib/utils";
+
+/** The current order: lines with quantity controls, totals, payment method and charge. */
+export function CartPanel() {
+  const lines = useCartStore((state) => state.lines);
+  const clear = useCartStore((state) => state.clear);
+  const totals = useCartTotals();
+  const checkout = useCheckout();
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [receipt, setReceipt] = useState<Order>();
+
+  function charge() {
+    // The cart clears at once (optimistic); the receipt shows when the server confirms.
+    // A failure restores the cart and shows a toast (see useCheckout).
+    checkout.mutate(
+      { lines: lines.map(({ itemId, quantity }) => ({ itemId, quantity })), paymentMethod },
+      { onSuccess: setReceipt },
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <h2 className="text-base font-semibold">
+          Current order
+          {totals.itemCount > 0 ? (
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {formatNumber(totals.itemCount)} {totals.itemCount === 1 ? "item" : "items"}
+            </span>
+          ) : null}
+        </h2>
+        {lines.length > 0 ? (
+          <ConfirmDialog
+            title="Clear this order?"
+            description="Every line is removed from the cart."
+            confirmLabel="Clear order"
+            destructive
+            onConfirm={clear}
+          >
+            <Button variant="ghost" size="sm">
+              <XIcon aria-hidden />
+              Clear
+            </Button>
+          </ConfirmDialog>
+        ) : null}
+      </div>
+
+      {lines.length === 0 ? (
+        <EmptyState
+          className="flex-1"
+          icon={ShoppingCartIcon}
+          title="Cart is empty"
+          description="Tap a product to add it to the order."
+        />
+      ) : (
+        <ul className="min-h-0 flex-1 divide-y overflow-y-auto px-4" aria-label="Order lines">
+          {lines.map((line) => (
+            <CartLineRow key={line.itemId} line={line} />
+          ))}
+        </ul>
+      )}
+
+      <div className="space-y-4 border-t bg-background/60 p-4">
+        <dl className="space-y-1.5 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Subtotal</dt>
+            <dd className="numeric">{formatCurrency(totals.subtotal)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">
+              Tax ({formatNumber(TAX_RATE, { style: "percent" })})
+            </dt>
+            <dd className="numeric">{formatCurrency(totals.tax)}</dd>
+          </div>
+          <Separator className="my-2" />
+          <div className="flex justify-between text-base font-semibold">
+            <dt>Total</dt>
+            <dd className="numeric">{formatCurrency(totals.total)}</dd>
+          </div>
+        </dl>
+
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={paymentMethod}
+          onValueChange={(value) => value && setPaymentMethod(value as PaymentMethod)}
+          aria-label="Payment method"
+          className="w-full"
+        >
+          {PAYMENT_METHODS.map((method) => (
+            <ToggleGroupItem key={method} value={method} className="touch-target flex-1">
+              {PAYMENT_METHOD_LABELS[method]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+
+        {checkout.isPending ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
+            Processing the previous payment…
+          </p>
+        ) : null}
+
+        <Button
+          size="lg"
+          className="touch-target w-full text-base"
+          // One payment at a time; the next order can be built meanwhile.
+          disabled={lines.length === 0 || checkout.isPending}
+          onClick={charge}
+        >
+          Charge {formatCurrency(totals.total)}
+        </Button>
+      </div>
+
+      <ReceiptDialog order={receipt} onClose={() => setReceipt(undefined)} />
+    </>
+  );
+}
+
+function CartLineRow({ line }: { line: CartLine }) {
+  const products = useQuery(kioskQueries.products()).data;
+  const add = useCartStore((state) => state.add);
+  const increment = useCartStore((state) => state.increment);
+  const decrement = useCartStore((state) => state.decrement);
+
+  // Check against fresh stock, not the stock when the line was added.
+  const product = products?.find((candidate) => candidate.id === line.itemId);
+  const stock = product ? product.stock : line.maxQuantity;
+  const atLimit = stock !== null && line.quantity >= stock;
+
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{line.name}</p>
+        <p className="numeric text-sm text-muted-foreground">
+          {formatCurrency(line.price)} × {formatNumber(line.quantity)}
+        </p>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="icon"
+          className="touch-target"
+          onClick={() => decrement(line.itemId)}
+          aria-label={line.quantity === 1 ? `Remove ${line.name}` : `One less ${line.name}`}
+        >
+          {line.quantity === 1 ? <Trash2Icon aria-hidden /> : <MinusIcon aria-hidden />}
+        </Button>
+        <span className="w-8 text-center numeric font-medium" aria-live="polite">
+          {line.quantity}
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          className="touch-target"
+          disabled={atLimit}
+          onClick={() => (product ? add(product) : increment(line.itemId))}
+          aria-label={`One more ${line.name}`}
+        >
+          <PlusIcon aria-hidden />
+        </Button>
+      </div>
+      <p className="w-24 text-right numeric font-medium">
+        {formatCurrency(line.price * line.quantity)}
+      </p>
+    </li>
+  );
+}

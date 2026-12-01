@@ -98,6 +98,21 @@ describe("requests", () => {
     expect(calls[0]?.headers.get("X-Tenant-ID")).toBe("t-1");
   });
 
+  it("can send the token in another header, with another scheme or none", async () => {
+    const custom = setup({
+      getAccessToken: () => "abc",
+      authHeader: "X-API-Key",
+      authScheme: null,
+    });
+    await custom.client.get("/me");
+    expect(custom.calls[0]?.headers.get("X-API-Key")).toBe("abc");
+    expect(custom.calls[0]?.headers.has("Authorization")).toBe(false);
+
+    const token = setup({ getAccessToken: () => "abc", authScheme: "Token" });
+    await token.client.get("/me");
+    expect(token.calls[0]?.headers.get("Authorization")).toBe("Token abc");
+  });
+
   it("skips the token with skipAuth and the tenant with tenantId: null", async () => {
     const { client, calls } = setup({ getAccessToken: () => "tok", getTenantId: () => "t-1" });
     await client.post("/auth/login", {}, { skipAuth: true, tenantId: null });

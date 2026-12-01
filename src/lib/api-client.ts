@@ -182,6 +182,16 @@ export interface ApiClientConfig {
   authMode: AuthMode;
   timeoutMs: number;
   tenantHeader: string;
+  /**
+   * Header that carries the token in bearer mode. Defaults to "Authorization"; set e.g.
+   * "X-API-Key" for backends that read the token from another header.
+   */
+  authHeader?: string;
+  /**
+   * Prefix before the token, e.g. "Bearer" (default) or "Token". `null` sends the bare
+   * token. The token itself is opaque to the client: JWT or not, it is sent as is.
+   */
+  authScheme?: string | null;
   /** Returns the current access token (bearer mode). */
   getAccessToken?: () => MaybePromise<string | null | undefined>;
   /** Returns the active tenant id, when multi-tenancy is on. */
@@ -323,9 +333,11 @@ export function createApiClient(initialConfig: ApiClientConfig): ApiClient {
       }
     }
 
-    if (!skipAuth && config.authMode === "bearer" && !headers.has("Authorization")) {
+    const authHeader = config.authHeader ?? "Authorization";
+    if (!skipAuth && config.authMode === "bearer" && !headers.has(authHeader)) {
       const token = await config.getAccessToken?.();
-      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const scheme = config.authScheme === undefined ? "Bearer" : config.authScheme;
+      if (token) headers.set(authHeader, scheme ? `${scheme} ${token}` : token);
     }
 
     const resolvedTenant = tenantId === undefined ? config.getTenantId?.() : tenantId;

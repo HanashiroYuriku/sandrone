@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import type { Page } from "@playwright/test";
 
 import { expect, rupiah, test } from "./fixtures";
@@ -194,6 +196,38 @@ test.describe("dashboard", () => {
     await page.getByRole("radio", { name: "90 days" }).click();
     await app.expectParam("range", "90d");
     await expect(page.locator("table[aria-label='Daily revenue'] tbody tr")).toHaveCount(90);
+  });
+
+  test("exports the period as an Excel workbook and a PDF report", async ({ app, page }) => {
+    await app.signIn("manager");
+    await app.goto("/dashboard?range=7d");
+    await expect(page.locator(".recharts-area-curve")).toHaveCount(1);
+
+    const download = async (format: RegExp) => {
+      await page.getByRole("button", { name: "Export" }).click();
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("menuitem", { name: format }).click(),
+      ]);
+      return {
+        name: file.suggestedFilename(),
+        bytes: await readFile((await file.path()) ?? ""),
+      };
+    };
+
+    const xlsx = await download(/Excel/);
+    expect(xlsx.name).toMatch(/^dashboard-7d-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const zip = xlsx.bytes.toString("latin1");
+    expect(zip.startsWith("PK")).toBe(true);
+    // Three sheets: summary, daily revenue, sales by category.
+    expect(zip).toContain("xl/worksheets/sheet3.xml");
+
+    const pdf = await download(/PDF/);
+    expect(pdf.name).toMatch(/^dashboard-7d-.*\.pdf$/);
+    const text = pdf.bytes.toString("latin1");
+    for (const heading of ["Dashboard report", "Summary", "Daily revenue", "Sales by category"]) {
+      expect(text).toContain(`(${heading})`);
+    }
   });
 
   test("a kiosk sale shows up in today's orders", async ({ app, page }) => {

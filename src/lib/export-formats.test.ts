@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { formatExportValue, toWallClockDate, type ExportColumn } from "@/lib/export";
-import { buildPdfBlob, toPdfTable } from "@/lib/export-pdf";
-import { buildXlsxBlob, toSheetName, toXlsxCell, toXlsxSheet } from "@/lib/export-xlsx";
+import { formatExportValue, reportSection, toWallClockDate, type ExportColumn } from "@/lib/export";
+import { buildPdfBlob, buildPdfReportBlob, toPdfTable } from "@/lib/export-pdf";
+import {
+  buildXlsxBlob,
+  buildXlsxReportBlob,
+  toSheetName,
+  toXlsxCell,
+  toXlsxSheet,
+} from "@/lib/export-xlsx";
 
 interface Row {
   name: string;
@@ -127,6 +133,59 @@ describe("generated files", () => {
     expect(text.startsWith("%PDF-")).toBe(true);
     expect(text).toContain("(Items)");
     expect(text).toContain("(Kopi Susu)");
-    expect(text).toContain("(Page 1 of 1)");
+    // Footer in the default language ("id" when no browser is around).
+    expect(text).toContain("(Halaman 1 dari 1)");
+  });
+});
+
+describe("percent values", () => {
+  it("are fractions: Excel keeps the number, PDF shows a percentage", () => {
+    expect(toXlsxCell(0.124, "percent")).toEqual({ value: 0.124, type: Number, format: "0.0%" });
+    expect(formatExportValue(0.124, "percent")).toBe("12,4%");
+  });
+});
+
+describe("reports", () => {
+  const summary = reportSection(
+    "Summary",
+    [{ name: "Orders", value: 12 }],
+    [
+      { header: "Metric", value: (row: { name: string; value: number }) => row.name },
+      {
+        header: "Value",
+        value: (row: { name: string; value: number }) => row.value,
+        type: "number",
+      },
+    ],
+  );
+
+  it("resolve every cell once, in column order", () => {
+    expect(summary.rows).toEqual([["Orders", 12]]);
+    expect(summary.columns.map((column) => column.value(["a", 1]))).toEqual(["a", 1]);
+  });
+
+  it("write one Excel sheet per section, with unique names", async () => {
+    const blob = await buildXlsxReportBlob([
+      summary,
+      summary,
+      reportSection("Daily", rows, columns),
+    ]);
+    const text = new TextDecoder("latin1").decode(await blob.arrayBuffer());
+    expect(text.startsWith("PK")).toBe(true);
+    // Sheet parts are listed by name in the ZIP directory.
+    expect(text).toContain("xl/worksheets/sheet3.xml");
+    expect(text).not.toContain("xl/worksheets/sheet4.xml");
+  });
+
+  it("put every section under its own heading in the PDF", async () => {
+    const blob = await buildPdfReportBlob([summary, reportSection("Daily", rows, columns)], {
+      filename: "report",
+      title: "Dashboard report",
+    });
+    const text = new TextDecoder("latin1").decode(await blob.arrayBuffer());
+    expect(text).toContain("(Dashboard report)");
+    expect(text).toContain("(Summary)");
+    expect(text).toContain("(Daily)");
+    expect(text).toContain("(Kopi Susu)");
   });
 });

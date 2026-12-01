@@ -12,8 +12,19 @@ export const kioskApi = {
   products: async (signal?: AbortSignal) =>
     (await apiClient.get("/kiosk/products", { schema: productsResponseSchema, signal })).data,
 
-  checkout: async (payload: CheckoutPayload) =>
-    (await apiClient.post("/orders", payload, { schema: orderResponseSchema })).data,
+  /**
+   * `idempotencyKey` identifies the sale: sending it again (a retry after a timeout, the
+   * offline queue, a second kiosk tab) returns the same order instead of charging twice.
+   */
+  checkout: async (payload: CheckoutPayload, idempotencyKey: string) =>
+    (
+      await apiClient.post("/orders", payload, {
+        schema: orderResponseSchema,
+        headers: { "Idempotency-Key": idempotencyKey },
+        // Fail fast so a slow network falls back to the offline queue quickly.
+        timeoutMs: 15_000,
+      })
+    ).data,
 };
 
 export const kioskKeys = {

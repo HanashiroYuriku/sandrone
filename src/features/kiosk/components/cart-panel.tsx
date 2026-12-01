@@ -17,13 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { kioskQueries } from "@/features/kiosk/api";
+import { PendingOrders } from "@/features/kiosk/components/pending-orders";
 import { ReceiptDialog } from "@/features/kiosk/components/receipt-dialog";
-import { useCheckout } from "@/features/kiosk/hooks";
+import { useCheckout, type CheckoutResult } from "@/features/kiosk/hooks";
 import { TAX_RATE } from "@/features/kiosk/pricing";
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
-  type Order,
   type PaymentMethod,
 } from "@/features/kiosk/schemas";
 import { useCartStore, useCartTotals, type CartLine } from "@/features/kiosk/store";
@@ -36,15 +36,12 @@ export function CartPanel() {
   const totals = useCartTotals();
   const checkout = useCheckout();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [receipt, setReceipt] = useState<Order>();
+  const [receipt, setReceipt] = useState<CheckoutResult>();
 
   function charge() {
-    // The cart clears at once (optimistic); the receipt shows when the server confirms.
-    // A failure restores the cart and shows a toast (see useCheckout).
-    checkout.mutate(
-      { lines: lines.map(({ itemId, quantity }) => ({ itemId, quantity })), paymentMethod },
-      { onSuccess: setReceipt },
-    );
+    // The cart clears at once (optimistic). The receipt shows when the server confirms, or
+    // at once when offline (the sale is queued). A refusal restores the cart (useCheckout).
+    checkout.mutate({ lines, paymentMethod }, { onSuccess: setReceipt });
   }
 
   return (
@@ -73,6 +70,8 @@ export function CartPanel() {
           </ConfirmDialog>
         ) : null}
       </div>
+
+      <PendingOrders />
 
       {lines.length === 0 ? (
         <EmptyState
@@ -141,7 +140,7 @@ export function CartPanel() {
         </Button>
       </div>
 
-      <ReceiptDialog order={receipt} onClose={() => setReceipt(undefined)} />
+      <ReceiptDialog result={receipt} onClose={() => setReceipt(undefined)} />
     </>
   );
 }

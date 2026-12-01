@@ -9,6 +9,7 @@ import {
   type PaymentMethod,
   type Product,
 } from "@/features/kiosk/schemas";
+import { createId } from "@/lib/utils";
 import { mockError, mockJson, type MockHandler } from "@/mocks/mock-fetch";
 import { createRandom, mockZodError } from "@/mocks/utils";
 
@@ -125,6 +126,17 @@ function seedOrders(): MockOrder[] {
 
 let orders: MockOrder[] | undefined;
 
+/** Receipts by idempotency key, so a repeated POST /orders never sells twice. */
+const ordersByKey = new Map<string, Order>();
+
+/** Up to a week back, for orders sent late from an offline queue; never in the future. */
+const MAX_PLACED_AT_AGE_MS = 7 * 86_400_000;
+function acceptedPlacedAt(placedAt: string | undefined): string | undefined {
+  if (!placedAt) return undefined;
+  const age = Date.now() - Date.parse(placedAt);
+  return age >= 0 && age <= MAX_PLACED_AT_AGE_MS ? placedAt : undefined;
+}
+
 /** All orders, oldest first. Seeded on first use. */
 export function getMockOrders(): MockOrder[] {
   orders ??= seedOrders();
@@ -155,6 +167,12 @@ export const kioskMockHandlers: MockHandler[] = [
     handle: async ({ request, body }) => {
       const auth = requireMockPermission(request, "kiosk.access");
       if (auth instanceof Response) return auth;
+
+      // A repeated key (retry, offline queue, second tab) gets the original order back.
+      const idempotencyKey = request.headers.get("Idempotency-Key");
+      const earlier = idempotencyKey ? ordersByKey.get(idempotencyKey) : undefined;
+      if (earlier) return mockJson({ data: earlier }, 200);
+
       const parsed = checkoutSchema.safeParse(await body());
       if (!parsed.success) return mockZodError(parsed.error);
 
@@ -186,6 +204,7 @@ export const kioskMockHandlers: MockHandler[] = [
       // Seed the history first, so this order gets the next receipt number after it.
       const history = getMockOrders();
       const now = new Date().toISOString();
+      const createdAt = acceptedPlacedAt(parsed.data.placedAt) ?? now;
       const salesByCategory: MockOrder["salesByCategory"] = {};
       for (const { item, quantity } of lines) {
         if (item.category !== "service") {
@@ -200,16 +219,17 @@ export const kioskMockHandlers: MockHandler[] = [
         lines.map(({ item, quantity }) => ({ price: item.price, quantity })),
       );
       const order: MockOrder = {
-        id: `order-${Date.now().toString(36)}`,
+        id: `order-${createId()}`,
         number: nextOrderNumber(),
         ...totals,
         paymentMethod: parsed.data.paymentMethod,
-        createdAt: now,
+        createdAt,
         salesByCategory,
       };
       history.push(order);
 
       const { salesByCategory: _internal, ...receipt } = order;
+      if (idempotencyKey) ordersByKey.set(idempotencyKey, receipt);
       return mockJson({ data: receipt }, 201);
     },
   },

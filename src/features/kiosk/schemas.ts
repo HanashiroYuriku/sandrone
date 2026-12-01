@@ -39,6 +39,11 @@ export const checkoutSchema = z.object({
     )
     .min(1, "The cart is empty."),
   paymentMethod: paymentMethodSchema,
+  /**
+   * When the sale happened, for orders sent late from the offline queue. The server
+   * should only accept a recent past time and use its own clock otherwise.
+   */
+  placedAt: z.iso.datetime().optional(),
 });
 
 export type CheckoutPayload = z.infer<typeof checkoutSchema>;

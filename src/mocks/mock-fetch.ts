@@ -104,6 +104,12 @@ export function createMockFetch({
       ? url.pathname.slice(basePath.length) || "/"
       : url.pathname;
 
+    // Behave like the network: no connection, no response. Lets offline flows (the kiosk
+    // queue) be tried with the browser's offline switch or Playwright's setOffline.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new TypeError("Failed to fetch");
+    }
+
     const [min, max] = latency;
     await wait(min + Math.random() * Math.max(0, max - min), request.signal);
 

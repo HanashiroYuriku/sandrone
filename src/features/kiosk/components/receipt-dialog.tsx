@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheckIcon } from "lucide-react";
+import { CircleCheckIcon, CloudOffIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,36 +11,52 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PAYMENT_METHOD_LABELS, type Order } from "@/features/kiosk/schemas";
+import type { CheckoutResult } from "@/features/kiosk/hooks";
+import { PAYMENT_METHOD_LABELS } from "@/features/kiosk/schemas";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
 interface ReceiptDialogProps {
-  /** The completed order; the dialog is open while it is set. */
-  order: Order | undefined;
+  /** The finished checkout; the dialog is open while it is set. */
+  result: CheckoutResult | undefined;
   onClose: () => void;
 }
 
-/** Shown once the server confirms the sale: amount, receipt number and payment method. */
-export function ReceiptDialog({ order, onClose }: ReceiptDialogProps) {
+/**
+ * After a sale: the server's receipt, or, when the kiosk is offline, confirmation that
+ * the sale was saved and will be sent automatically.
+ */
+export function ReceiptDialog({ result, onClose }: ReceiptDialogProps) {
   return (
-    <Dialog open={order !== undefined} onOpenChange={(open) => (open ? null : onClose())}>
+    <Dialog open={result !== undefined} onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="sm:max-w-sm">
-        {order ? (
-          <>
-            <DialogHeader className="items-center text-center">
-              <CircleCheckIcon aria-hidden className="mb-2 size-12 text-success" />
-              <DialogTitle className="text-xl">Paid {formatCurrency(order.total)}</DialogTitle>
-              <DialogDescription>
-                Order {order.number} · {PAYMENT_METHOD_LABELS[order.paymentMethod]} ·{" "}
-                {formatDateTime(order.createdAt)}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button size="lg" className="touch-target w-full" onClick={onClose} autoFocus>
-                Done
-              </Button>
-            </DialogFooter>
-          </>
+        {result?.status === "sent" ? (
+          <DialogHeader className="items-center text-center">
+            <CircleCheckIcon aria-hidden className="mb-2 size-12 text-success" />
+            <DialogTitle className="text-xl">Paid {formatCurrency(result.order.total)}</DialogTitle>
+            <DialogDescription>
+              Order {result.order.number} · {PAYMENT_METHOD_LABELS[result.order.paymentMethod]} ·{" "}
+              {formatDateTime(result.order.createdAt)}
+            </DialogDescription>
+          </DialogHeader>
+        ) : result?.status === "queued" ? (
+          <DialogHeader className="items-center text-center">
+            <CloudOffIcon aria-hidden className="mb-2 size-12 text-muted-foreground" />
+            <DialogTitle className="text-xl">
+              Saved offline · {formatCurrency(result.order.totals.total)}
+            </DialogTitle>
+            <DialogDescription>
+              {PAYMENT_METHOD_LABELS[result.order.payload.paymentMethod]} ·{" "}
+              {formatDateTime(result.order.queuedAt)}. The order is sent automatically when the
+              connection is back; it gets its receipt number then.
+            </DialogDescription>
+          </DialogHeader>
+        ) : null}
+        {result ? (
+          <DialogFooter>
+            <Button size="lg" className="touch-target w-full" onClick={onClose} autoFocus>
+              Done
+            </Button>
+          </DialogFooter>
         ) : null}
       </DialogContent>
     </Dialog>

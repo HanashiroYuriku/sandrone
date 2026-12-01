@@ -6,6 +6,17 @@ import { siteConfig } from "@/config/site";
  */
 export { cn } from "cn";
 
+/**
+ * A unique id for client-generated records (idempotency keys, offline drafts).
+ * `crypto.randomUUID()` only exists on HTTPS and localhost, so plain-HTTP deployments
+ * (a kiosk on a LAN address) fall back to `crypto.getRandomValues`.
+ */
+export function createId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 type DateInput = Date | string | number;
 
 function toDate(value: DateInput): Date | undefined {

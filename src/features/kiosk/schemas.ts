@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { itemCategorySchema } from "@/features/items/schemas";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { dataSchema } from "@/lib/schemas";
 
 /** A sellable catalog entry as the kiosk sees it. */
@@ -22,10 +23,11 @@ export const PAYMENT_METHODS = ["cash", "card", "qris"] as const;
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: "Cash",
-  card: "Card",
-  qris: "QRIS",
+/** Message keys of the payment method names. */
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, MessageKey> = {
+  cash: "kiosk.payment.cash",
+  card: "kiosk.payment.card",
+  qris: "kiosk.payment.qris",
 };
 
 /** Body of POST /orders. Prices are not sent: the server prices the order itself. */
@@ -37,7 +39,7 @@ export const checkoutSchema = z.object({
         quantity: z.number().int().min(1).max(999),
       }),
     )
-    .min(1, "The cart is empty."),
+    .min(1, "validation.cartEmpty"),
   paymentMethod: paymentMethodSchema,
   /**
    * When the sale happened, for orders sent late from the offline queue. The server

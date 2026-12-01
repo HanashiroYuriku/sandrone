@@ -22,6 +22,7 @@ import { ItemForm } from "@/features/items/components/item-form";
 import { useCreateItem, useUpdateItem } from "@/features/items/hooks";
 import type { Item, ItemFormInput } from "@/features/items/schemas";
 import { useItemSheet } from "@/features/items/use-item-sheet";
+import { useTranslations } from "@/lib/i18n/react";
 
 const FORM_ID = "item-form";
 
@@ -35,17 +36,18 @@ export function ItemSheet() {
   const sheet = useItemSheet();
   const canCreate = useCan({ permission: "items.create" });
   const canUpdate = useCan({ permission: "items.update" });
+  const { t } = useTranslations();
   const allowed = sheet.isNew ? canCreate : canUpdate;
 
   return (
     <Sheet open={sheet.open && allowed} onOpenChange={(open) => (open ? null : sheet.close())}>
       <SheetContent className="w-full gap-0 sm:max-w-md">
         <SheetHeader className="border-b">
-          <SheetTitle>{sheet.isNew ? "New item" : "Edit item"}</SheetTitle>
+          <SheetTitle>
+            {sheet.isNew ? t("items.sheet.newTitle") : t("items.sheet.editTitle")}
+          </SheetTitle>
           <SheetDescription>
-            {sheet.isNew
-              ? "Add a product or service to the catalog."
-              : "Changes apply to the catalog and the kiosk right away."}
+            {sheet.isNew ? t("items.sheet.newDescription") : t("items.sheet.editDescription")}
           </SheetDescription>
         </SheetHeader>
         {sheet.isNew ? (
@@ -60,10 +62,11 @@ export function ItemSheet() {
 
 function CreateItemBody({ onDone }: { onDone: () => void }) {
   const create = useCreateItem();
+  const { t } = useTranslations();
   return (
     <SheetBody
       pending={create.isPending}
-      submitLabel="Create item"
+      submitLabel={t("items.sheet.create")}
       form={
         <ItemForm
           id={FORM_ID}
@@ -81,10 +84,11 @@ function CreateItemBody({ onDone }: { onDone: () => void }) {
 function EditItemBody({ id, onDone }: { id: string; onDone: () => void }) {
   const query = useQuery(itemQueries.detail(id));
   const update = useUpdateItem();
+  const { t } = useTranslations();
 
   if (query.isPending) {
     return (
-      <div className="flex-1 space-y-6 p-4" role="status" aria-label="Loading item">
+      <div className="flex-1 space-y-6 p-4" role="status" aria-label={t("items.sheet.loading")}>
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="space-y-2">
             <Skeleton className="h-4 w-20" />
@@ -99,7 +103,7 @@ function EditItemBody({ id, onDone }: { id: string; onDone: () => void }) {
     return (
       <ErrorState
         className="flex-1"
-        title="Couldn't open this item"
+        title={t("items.sheet.loadFailed")}
         error={query.error}
         onRetry={() => void query.refetch()}
         retrying={query.isFetching}
@@ -110,7 +114,7 @@ function EditItemBody({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <SheetBody
       pending={update.isPending}
-      submitLabel="Save changes"
+      submitLabel={t("items.sheet.save")}
       form={
         <ItemForm
           // Re-create the form when the item changes elsewhere, so it never shows stale values.
@@ -137,16 +141,17 @@ function SheetBody({
   pending: boolean;
   submitLabel: string;
 }) {
+  const { t } = useTranslations();
   return (
     <>
       <div className="flex-1 overflow-y-auto p-4">{form}</div>
       <SheetFooter className="border-t sm:flex-row sm:justify-end">
         <SheetClose asChild>
           <Button variant="outline" disabled={pending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </SheetClose>
-        <SubmitButton form={FORM_ID} pending={pending} pendingLabel="Saving…">
+        <SubmitButton form={FORM_ID} pending={pending} pendingLabel={t("common.saving")}>
           {submitLabel}
         </SubmitButton>
       </SheetFooter>

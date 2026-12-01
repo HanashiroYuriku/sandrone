@@ -16,6 +16,7 @@ import { useCan } from "@/features/auth/hooks";
 import { useDeleteItem } from "@/features/items/hooks";
 import type { Item } from "@/features/items/schemas";
 import { useItemSheet } from "@/features/items/use-item-sheet";
+import { useTranslations } from "@/lib/i18n/react";
 
 /** Per-row menu. Only shows the actions the user's permissions allow. */
 export function ItemRowActions({ item }: { item: Item }) {
@@ -24,6 +25,7 @@ export function ItemRowActions({ item }: { item: Item }) {
   const canUpdate = useCan({ permission: "items.update" });
   const canDelete = useCan({ permission: "items.delete" });
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { t } = useTranslations();
 
   if (!canUpdate && !canDelete) return null;
 
@@ -35,7 +37,7 @@ export function ItemRowActions({ item }: { item: Item }) {
             variant="ghost"
             size="icon-sm"
             className="data-[state=open]:bg-muted"
-            aria-label={`Actions for ${item.name}`}
+            aria-label={t("items.actionsFor", { name: item.name })}
           >
             <EllipsisIcon aria-hidden />
           </Button>
@@ -44,14 +46,14 @@ export function ItemRowActions({ item }: { item: Item }) {
           {canUpdate ? (
             <DropdownMenuItem onSelect={() => sheet.openEdit(item.id)}>
               <PencilIcon aria-hidden />
-              Edit
+              {t("common.edit")}
             </DropdownMenuItem>
           ) : null}
           {canUpdate && canDelete ? <DropdownMenuSeparator /> : null}
           {canDelete ? (
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
               <Trash2Icon aria-hidden />
-              Delete
+              {t("common.delete")}
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuContent>
@@ -60,9 +62,9 @@ export function ItemRowActions({ item }: { item: Item }) {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={`Delete ${item.name}?`}
-        description="The item is removed from the catalog and the kiosk. This can't be undone."
-        confirmLabel="Delete"
+        title={t("items.delete.oneTitle", { name: item.name })}
+        description={t("items.delete.oneDescription")}
+        confirmLabel={t("common.delete")}
         destructive
         onConfirm={() => remove.mutateAsync({ id: item.id, name: item.name })}
       />

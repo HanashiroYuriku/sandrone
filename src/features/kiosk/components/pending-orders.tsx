@@ -16,7 +16,8 @@ import { useOrderQueueSync } from "@/features/kiosk/hooks";
 import { useOrderQueueStore, type QueuedOrder } from "@/features/kiosk/offline-queue";
 import { PAYMENT_METHOD_LABELS } from "@/features/kiosk/schemas";
 import { useOnlineStatus } from "@/hooks/use-online-status";
-import { cn, formatCurrency, formatDateTime, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatDateTime } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 /**
  * Status of the offline queue above the cart: how many sales wait to be sent, a manual
@@ -30,6 +31,7 @@ export function PendingOrders() {
   const hydrated = useOrderQueueStore((state) => state.hydrated);
   const [open, setOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const { t } = useTranslations();
 
   if (!hydrated || orders.length === 0) return null;
 
@@ -64,11 +66,9 @@ export function PendingOrders() {
           onClick={() => setOpen(true)}
           className="min-w-0 flex-1 text-left underline-offset-4 hover:underline"
         >
-          {pending > 0
-            ? `${formatNumber(pending)} ${pending === 1 ? "order" : "orders"} waiting to sync`
-            : null}
+          {pending > 0 ? t("kiosk.queue.waiting", { count: pending }) : null}
           {pending > 0 && failed > 0 ? " · " : null}
-          {failed > 0 ? `${formatNumber(failed)} refused` : null}
+          {failed > 0 ? t("kiosk.queue.refused", { count: failed }) : null}
         </button>
         {pending > 0 ? (
           <Button
@@ -76,10 +76,10 @@ export function PendingOrders() {
             size="sm"
             onClick={() => void sync()}
             disabled={!online || syncing}
-            title={online ? undefined : "No connection"}
+            title={online ? undefined : t("connection.none")}
           >
             <RefreshCwIcon aria-hidden className={syncing ? "animate-spin" : undefined} />
-            Sync now
+            {t("kiosk.queue.syncNow")}
           </Button>
         ) : null}
       </div>
@@ -87,13 +87,10 @@ export function PendingOrders() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Orders taken offline</DialogTitle>
-            <DialogDescription>
-              Waiting orders are sent automatically. Refused orders were rejected by the server;
-              settle them with the customer, then discard them here.
-            </DialogDescription>
+            <DialogTitle>{t("kiosk.queue.title")}</DialogTitle>
+            <DialogDescription>{t("kiosk.queue.description")}</DialogDescription>
           </DialogHeader>
-          <ul className="max-h-80 divide-y overflow-y-auto" aria-label="Offline orders">
+          <ul className="max-h-80 divide-y overflow-y-auto" aria-label={t("kiosk.queue.list")}>
             {orders.map((order) => (
               <QueuedOrderRow key={order.id} order={order} />
             ))}
@@ -106,6 +103,7 @@ export function PendingOrders() {
 
 function QueuedOrderRow({ order }: { order: QueuedOrder }) {
   const remove = useOrderQueueStore((state) => state.remove);
+  const { t } = useTranslations();
 
   return (
     <li className="flex items-start gap-3 py-3">
@@ -113,33 +111,35 @@ function QueuedOrderRow({ order }: { order: QueuedOrder }) {
         <p className="font-medium">
           {formatCurrency(order.totals.total)}
           <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {formatNumber(order.totals.itemCount)} items ·{" "}
-            {PAYMENT_METHOD_LABELS[order.payload.paymentMethod]}
+            {t("kiosk.cart.itemCount", { count: order.totals.itemCount })} ·{" "}
+            {t(PAYMENT_METHOD_LABELS[order.payload.paymentMethod])}
           </span>
         </p>
         <p className="text-xs text-muted-foreground">{formatDateTime(order.queuedAt)}</p>
         {order.status === "failed" ? (
-          <p className="text-sm text-destructive">Refused: {order.error}</p>
+          <p className="text-sm text-destructive">
+            {t("kiosk.queue.refusedReason", { reason: order.error ?? "" })}
+          </p>
         ) : order.attempts > 0 ? (
           <p className="text-xs text-muted-foreground">
-            Tried {formatNumber(order.attempts)}× · {order.error}
+            {t("kiosk.queue.attempts", { count: order.attempts, reason: order.error ?? "" })}
           </p>
         ) : null}
       </div>
       {order.status === "failed" ? (
         <ConfirmDialog
-          title="Discard this order?"
-          description="It was refused by the server and won't be sent. This can't be undone."
-          confirmLabel="Discard"
+          title={t("kiosk.queue.discardTitle")}
+          description={t("kiosk.queue.discardDescription")}
+          confirmLabel={t("kiosk.queue.discard")}
           destructive
           onConfirm={() => remove(order.id)}
         >
           <Button variant="ghost" size="sm">
-            Discard
+            {t("kiosk.queue.discard")}
           </Button>
         </ConfirmDialog>
       ) : (
-        <span className="text-xs text-muted-foreground">Waiting</span>
+        <span className="text-xs text-muted-foreground">{t("kiosk.queue.waitingStatus")}</span>
       )}
     </li>
   );

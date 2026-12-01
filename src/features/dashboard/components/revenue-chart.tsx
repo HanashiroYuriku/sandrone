@@ -20,10 +20,7 @@ import {
 import { formatCompactCurrency, formatDay } from "@/features/dashboard/format";
 import type { DashboardSummary } from "@/features/dashboard/schemas";
 import { formatCurrency, formatNumber } from "@/lib/utils";
-
-const chartConfig = {
-  revenue: { label: "Revenue", color: "var(--chart-1)" },
-} satisfies ChartConfig;
+import { useTranslations } from "@/lib/i18n/react";
 
 interface RevenueChartProps {
   data: DashboardSummary["daily"] | undefined;
@@ -37,11 +34,15 @@ interface RevenueChartProps {
  * under a 2px line; hovering shows a crosshair and the day's figures.
  */
 export function RevenueChart({ data = [], loading, fetching, className }: RevenueChartProps) {
+  const { t } = useTranslations();
+  const chartConfig = {
+    revenue: { label: t("dashboard.kpi.revenue"), color: "var(--chart-1)" },
+  } satisfies ChartConfig;
   return (
     <ChartCard
       className={className}
-      title="Revenue"
-      description="Net sales per day, before tax"
+      title={t("dashboard.kpi.revenue")}
+      description={t("dashboard.revenueChart.description")}
       loading={loading}
       fetching={fetching}
       chart={
@@ -49,7 +50,7 @@ export function RevenueChart({ data = [], loading, fetching, className }: Revenu
           config={chartConfig}
           className="aspect-auto h-72 w-full"
           role="img"
-          aria-label="Line chart of daily revenue. Switch to the table view for the values."
+          aria-label={t("dashboard.revenueChart.label")}
         >
           <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} />
@@ -87,14 +88,16 @@ export function RevenueChart({ data = [], loading, fetching, className }: Revenu
                               aria-hidden
                               className="size-2.5 rounded-[2px] bg-(--color-revenue)"
                             />
-                            Revenue
+                            {t("dashboard.kpi.revenue")}
                           </span>
                           <span className="numeric font-medium text-foreground">
                             {formatCurrency(Number(value))}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-6">
-                          <span className="pl-4 text-muted-foreground">Orders</span>
+                          <span className="pl-4 text-muted-foreground">
+                            {t("dashboard.kpi.orders")}
+                          </span>
                           <span className="numeric font-medium text-foreground">
                             {formatNumber(orders)}
                           </span>
@@ -119,12 +122,12 @@ export function RevenueChart({ data = [], loading, fetching, className }: Revenu
         </ChartContainer>
       }
       table={
-        <Table aria-label="Daily revenue">
+        <Table aria-label={t("dashboard.revenueChart.table")}>
           <TableHeader>
             <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead className="text-right">Orders</TableHead>
-              <TableHead className="text-right">Revenue</TableHead>
+              <TableHead>{t("dashboard.columns.date")}</TableHead>
+              <TableHead className="text-right">{t("dashboard.kpi.orders")}</TableHead>
+              <TableHead className="text-right">{t("dashboard.kpi.revenue")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

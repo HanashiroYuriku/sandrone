@@ -21,7 +21,8 @@ import {
 import { computeTotals } from "@/features/kiosk/pricing";
 import type { CheckoutPayload, Order } from "@/features/kiosk/schemas";
 import { useCartStore, type CartLine } from "@/features/kiosk/store";
-import { createId, formatNumber } from "@/lib/utils";
+import { createId } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 export type CheckoutResult =
   | { status: "sent"; order: Order }
@@ -53,6 +54,7 @@ function invalidateSales(queryClient: QueryClient) {
  */
 export function useCheckout() {
   const queryClient = useQueryClient();
+  const { t } = useTranslations();
   const productsKey = kioskQueries.products().queryKey;
 
   return useMutation({
@@ -78,7 +80,7 @@ export function useCheckout() {
         throw error;
       }
     },
-    meta: { errorMessage: "Checkout failed, the cart was restored" },
+    meta: { errorMessage: t("kiosk.toast.checkoutFailed") },
     onMutate: async ({ lines }) => {
       // Stop a background refetch from overwriting the optimistic stock.
       await queryClient.cancelQueries({ queryKey: productsKey });
@@ -118,6 +120,7 @@ const SYNC_INTERVAL_MS = 30_000;
  */
 export function useOrderQueueSync() {
   const queryClient = useQueryClient();
+  const { t } = useTranslations();
   const hydrated = useOrderQueueStore((state) => state.hydrated);
   const pending = useOrderQueueStore(
     (state) => state.orders.filter((order) => order.status === "pending").length,
@@ -127,22 +130,15 @@ export function useOrderQueueSync() {
     if (!onlineManager.isOnline()) return;
     const result = await flushOrderQueue((order) => kioskApi.checkout(order.payload, order.id));
     if (result.sent.length > 0) {
-      toast.success(
-        result.sent.length === 1
-          ? "1 offline order sent"
-          : `${formatNumber(result.sent.length)} offline orders sent`,
-      );
+      toast.success(t("kiosk.toast.offlineSent", { count: result.sent.length }));
       await invalidateSales(queryClient);
     }
     if (result.failed.length > 0) {
-      toast.error(
-        result.failed.length === 1
-          ? "1 offline order was refused"
-          : `${formatNumber(result.failed.length)} offline orders were refused`,
-        { description: "Open the waiting orders to see why." },
-      );
+      toast.error(t("kiosk.toast.offlineRefused", { count: result.failed.length }), {
+        description: t("kiosk.toast.offlineRefusedHint"),
+      });
     }
-  }, [queryClient]);
+  }, [queryClient, t]);
 
   useEffect(() => {
     if (!hydrated || pending === 0) return;

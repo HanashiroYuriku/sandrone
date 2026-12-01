@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { MessageKey } from "@/lib/i18n/translate";
 import { dataSchema, paginatedSchema } from "@/lib/schemas";
 
 export const ITEM_STATUSES = ["active", "draft", "archived"] as const;
@@ -11,17 +12,19 @@ export const itemCategorySchema = z.enum(ITEM_CATEGORIES);
 export type ItemStatus = z.infer<typeof itemStatusSchema>;
 export type ItemCategory = z.infer<typeof itemCategorySchema>;
 
-export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
-  active: "Active",
-  draft: "Draft",
-  archived: "Archived",
+/** Message keys of the status names; render with `t(ITEM_STATUS_LABELS[status])`. */
+export const ITEM_STATUS_LABELS: Record<ItemStatus, MessageKey> = {
+  active: "items.status.active",
+  draft: "items.status.draft",
+  archived: "items.status.archived",
 };
 
-export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
-  food: "Food",
-  beverage: "Beverage",
-  merchandise: "Merchandise",
-  service: "Service",
+/** Message keys of the category names; render with `t(ITEM_CATEGORY_LABELS[category])`. */
+export const ITEM_CATEGORY_LABELS: Record<ItemCategory, MessageKey> = {
+  food: "items.category.food",
+  beverage: "items.category.beverage",
+  merchandise: "items.category.merchandise",
+  service: "items.category.service",
 };
 
 export const itemSchema = z.object({
@@ -49,27 +52,28 @@ function requiredNumber(message: string) {
 
 /**
  * Create/edit form values, also the request body of POST and PATCH /items. The backend
- * validates the same rules again; its field errors map back onto these fields.
+ * validates the same rules again; its field errors map back onto these fields. Messages are
+ * i18n keys, translated where the form shows them.
  */
 export const itemFormSchema = z.object({
   sku: z
     .string()
     .trim()
     .toUpperCase()
-    .min(1, "Enter a SKU.")
-    .max(24, "Keep the SKU under 24 characters.")
-    .regex(/^[A-Z0-9-]+$/, "Use capital letters, numbers and dashes only."),
-  name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(80),
+    .min(1, "validation.skuRequired")
+    .max(24, "validation.skuTooLong")
+    .regex(/^[A-Z0-9-]+$/, "validation.skuFormat"),
+  name: z.string().trim().min(2, "validation.nameTooShort").max(80, "validation.nameTooLong"),
   category: itemCategorySchema,
   status: itemStatusSchema,
-  price: requiredNumber("Enter a price.").pipe(
+  price: requiredNumber("validation.priceRequired").pipe(
     z
       .number()
-      .nonnegative("The price can't be negative.")
-      .max(1_000_000_000, "That price is too high."),
+      .nonnegative("validation.priceNegative")
+      .max(1_000_000_000, "validation.priceTooHigh"),
   ),
-  stock: requiredNumber("Enter the stock, or 0.").pipe(
-    z.number().int("Stock is a whole number.").min(0, "Stock can't be negative."),
+  stock: requiredNumber("validation.stockRequired").pipe(
+    z.number().int("validation.stockWhole").min(0, "validation.stockNegative"),
   ),
 });
 

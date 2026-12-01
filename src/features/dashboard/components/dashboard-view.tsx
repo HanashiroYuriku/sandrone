@@ -19,12 +19,7 @@ import {
   type DashboardRange,
 } from "@/features/dashboard/schemas";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
-
-const RANGE_LABELS: Record<DashboardRange, string> = {
-  "7d": "7 days",
-  "30d": "30 days",
-  "90d": "90 days",
-};
+import { useTranslations } from "@/lib/i18n/react";
 
 /** Relative change, or `undefined` when there is nothing to compare with. */
 function change(metric: DashboardMetric | undefined): number | undefined {
@@ -37,25 +32,27 @@ function change(metric: DashboardMetric | undefined): number | undefined {
  * above everything it scopes and lives in `?range=`.
  */
 export function DashboardView() {
+  const { t } = useTranslations();
   const [range, setRange] = useQueryState(
     "range",
     parseAsStringLiteral(DASHBOARD_RANGES).withDefault("30d"),
   );
   const query = useQuery({
     ...dashboardQueries.summary(range),
-    meta: { errorMessage: "Couldn't refresh the dashboard" },
+    meta: { errorMessage: t("dashboard.refreshFailed") },
   });
 
   const loading = query.isPending;
   const fetching = query.isFetching;
   const kpis = query.data?.kpis;
-  const compareLabel = `vs previous ${RANGE_LABELS[range]}`;
+  const days = RANGE_DAYS[range];
+  const compareLabel = t("dashboard.comparePrevious", { count: days });
 
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description="Sales across every till, in the selected period."
+        title={t("dashboard.title")}
+        description={t("dashboard.description")}
         actions={
           <ToggleGroup
             type="single"
@@ -64,11 +61,11 @@ export function DashboardView() {
             onValueChange={(value) => {
               if (value) void setRange(value === "30d" ? null : (value as DashboardRange));
             }}
-            aria-label="Period"
+            aria-label={t("dashboard.period")}
           >
             {DASHBOARD_RANGES.map((value) => (
               <ToggleGroupItem key={value} value={value} className="px-3">
-                {RANGE_LABELS[value]}
+                {t("dashboard.days", { count: RANGE_DAYS[value] })}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -78,7 +75,7 @@ export function DashboardView() {
       {query.isError && !query.data ? (
         <ErrorState
           variant="bordered"
-          title="Couldn't load the dashboard"
+          title={t("dashboard.loadFailed")}
           error={query.error}
           onRetry={() => void query.refetch()}
           retrying={fetching}
@@ -86,14 +83,14 @@ export function DashboardView() {
       ) : (
         <>
           <section
-            aria-label={`Key figures, last ${RANGE_LABELS[range]}`}
+            aria-label={t("dashboard.keyFigures", { count: days })}
             className={cn(
               "grid gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-4",
               fetching && !loading && "opacity-60",
             )}
           >
             <StatCard
-              label="Revenue"
+              label={t("dashboard.kpi.revenue")}
               icon={BanknoteIcon}
               loading={loading}
               value={kpis ? formatCompactCurrency(kpis.revenue.value) : null}
@@ -101,7 +98,7 @@ export function DashboardView() {
               changeLabel={compareLabel}
             />
             <StatCard
-              label="Orders"
+              label={t("dashboard.kpi.orders")}
               icon={ReceiptIcon}
               loading={loading}
               value={kpis ? formatNumber(kpis.orders.value) : null}
@@ -109,7 +106,7 @@ export function DashboardView() {
               changeLabel={compareLabel}
             />
             <StatCard
-              label="Average order"
+              label={t("dashboard.kpi.averageOrder")}
               icon={ShoppingBasketIcon}
               loading={loading}
               value={kpis ? formatCurrency(kpis.averageOrderValue.value) : null}
@@ -117,7 +114,7 @@ export function DashboardView() {
               changeLabel={compareLabel}
             />
             <StatCard
-              label="Items sold"
+              label={t("dashboard.kpi.itemsSold")}
               icon={PackageIcon}
               loading={loading}
               value={kpis ? formatNumber(kpis.itemsSold.value) : null}
@@ -141,7 +138,7 @@ export function DashboardView() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Last {RANGE_DAYS[range]} days including today. Revenue is net of tax.
+            {t("dashboard.footnote", { count: days })}
           </p>
         </>
       )}

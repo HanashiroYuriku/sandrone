@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
 
 /**
@@ -11,11 +12,12 @@ import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/
 
 export type ExportFormat = "csv" | "xlsx" | "pdf";
 
-export const EXPORT_FORMAT_LABELS: Record<ExportFormat, string> = {
-  csv: "CSV (.csv)",
-  xlsx: "Excel (.xlsx)",
-  pdf: "PDF (.pdf)",
-};
+/** Message keys of the format names, for export menus. */
+export const EXPORT_FORMAT_LABELS = {
+  csv: "export.csv",
+  xlsx: "export.xlsx",
+  pdf: "export.pdf",
+} as const satisfies Record<ExportFormat, MessageKey>;
 
 /**
  * How a column's value is written. Excel keeps numbers and dates as real numbers and

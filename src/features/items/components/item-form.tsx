@@ -16,6 +16,7 @@ import {
   type ItemFormValues,
 } from "@/features/items/schemas";
 import { applyServerErrors } from "@/lib/form";
+import { useTranslations } from "@/lib/i18n/react";
 
 const FIELDS = ["sku", "name", "category", "status", "price", "stock"] as const;
 
@@ -28,12 +29,6 @@ const EMPTY_ITEM: ItemFormInput = {
   price: null,
   stock: 0,
 };
-
-const categoryOptions = ITEM_CATEGORIES.map((value) => ({
-  value,
-  label: ITEM_CATEGORY_LABELS[value],
-}));
-const statusOptions = ITEM_STATUSES.map((value) => ({ value, label: ITEM_STATUS_LABELS[value] }));
 
 interface ItemFormProps {
   /** The form element's id, so a submit button outside it (e.g. a sheet footer) can use `form=`. */
@@ -49,6 +44,15 @@ interface ItemFormProps {
  * server can check (a duplicate SKU) come back as field errors via `applyServerErrors`.
  */
 export function ItemForm({ id, defaultValues = EMPTY_ITEM, onSubmit, disabled }: ItemFormProps) {
+  const { t } = useTranslations();
+  const categoryOptions = ITEM_CATEGORIES.map((value) => ({
+    value,
+    label: t(ITEM_CATEGORY_LABELS[value]),
+  }));
+  const statusOptions = ITEM_STATUSES.map((value) => ({
+    value,
+    label: t(ITEM_STATUS_LABELS[value]),
+  }));
   const form = useForm<ItemFormInput, unknown, ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
     defaultValues,
@@ -69,15 +73,15 @@ export function ItemForm({ id, defaultValues = EMPTY_ITEM, onSubmit, disabled }:
         <FormInputField
           control={form.control}
           name="name"
-          label="Name"
+          label={t("items.fields.name")}
           disabled={disabled}
           inputProps={{ autoComplete: "off", autoFocus: true }}
         />
         <FormInputField
           control={form.control}
           name="sku"
-          label="SKU"
-          description="Unique code, e.g. BEV-01042."
+          label={t("items.fields.sku")}
+          description={t("items.form.skuHint")}
           disabled={disabled}
           inputProps={{ autoComplete: "off", spellCheck: false, autoCapitalize: "characters" }}
         />
@@ -85,14 +89,14 @@ export function ItemForm({ id, defaultValues = EMPTY_ITEM, onSubmit, disabled }:
           <FormSelectField
             control={form.control}
             name="category"
-            label="Category"
+            label={t("items.fields.category")}
             options={categoryOptions}
             disabled={disabled}
           />
           <FormSelectField
             control={form.control}
             name="status"
-            label="Status"
+            label={t("items.fields.status")}
             options={statusOptions}
             disabled={disabled}
           />
@@ -101,15 +105,15 @@ export function ItemForm({ id, defaultValues = EMPTY_ITEM, onSubmit, disabled }:
           <FormNumberField
             control={form.control}
             name="price"
-            label="Price (Rp)"
+            label={t("items.form.priceLabel")}
             disabled={disabled}
             inputProps={{ min: 0, step: 500 }}
           />
           <FormNumberField
             control={form.control}
             name="stock"
-            label="Stock"
-            description="Services aren't counted."
+            label={t("items.fields.stock")}
+            description={t("items.form.stockHint")}
             disabled={disabled}
             inputProps={{ min: 0, step: 1, inputMode: "numeric" }}
           />

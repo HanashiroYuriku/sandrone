@@ -14,6 +14,7 @@ import {
 import type { CheckoutResult } from "@/features/kiosk/hooks";
 import { PAYMENT_METHOD_LABELS } from "@/features/kiosk/schemas";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface ReceiptDialogProps {
   /** The finished checkout; the dialog is open while it is set. */
@@ -26,15 +27,19 @@ interface ReceiptDialogProps {
  * the sale was saved and will be sent automatically.
  */
 export function ReceiptDialog({ result, onClose }: ReceiptDialogProps) {
+  const { t } = useTranslations();
   return (
     <Dialog open={result !== undefined} onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="sm:max-w-sm">
         {result?.status === "sent" ? (
           <DialogHeader className="items-center text-center">
             <CircleCheckIcon aria-hidden className="mb-2 size-12 text-success" />
-            <DialogTitle className="text-xl">Paid {formatCurrency(result.order.total)}</DialogTitle>
+            <DialogTitle className="text-xl">
+              {t("kiosk.receipt.paid", { amount: formatCurrency(result.order.total) })}
+            </DialogTitle>
             <DialogDescription>
-              Order {result.order.number} · {PAYMENT_METHOD_LABELS[result.order.paymentMethod]} ·{" "}
+              {t("kiosk.receipt.order", { number: result.order.number })} ·{" "}
+              {t(PAYMENT_METHOD_LABELS[result.order.paymentMethod])} ·{" "}
               {formatDateTime(result.order.createdAt)}
             </DialogDescription>
           </DialogHeader>
@@ -42,19 +47,20 @@ export function ReceiptDialog({ result, onClose }: ReceiptDialogProps) {
           <DialogHeader className="items-center text-center">
             <CloudOffIcon aria-hidden className="mb-2 size-12 text-muted-foreground" />
             <DialogTitle className="text-xl">
-              Saved offline · {formatCurrency(result.order.totals.total)}
+              {t("kiosk.receipt.savedOffline", {
+                amount: formatCurrency(result.order.totals.total),
+              })}
             </DialogTitle>
             <DialogDescription>
-              {PAYMENT_METHOD_LABELS[result.order.payload.paymentMethod]} ·{" "}
-              {formatDateTime(result.order.queuedAt)}. The order is sent automatically when the
-              connection is back; it gets its receipt number then.
+              {t(PAYMENT_METHOD_LABELS[result.order.payload.paymentMethod])} ·{" "}
+              {formatDateTime(result.order.queuedAt)}. {t("kiosk.receipt.offlineHint")}
             </DialogDescription>
           </DialogHeader>
         ) : null}
         {result ? (
           <DialogFooter>
             <Button size="lg" className="touch-target w-full" onClick={onClose} autoFocus>
-              Done
+              {t("common.done")}
             </Button>
           </DialogFooter>
         ) : null}

@@ -26,9 +26,22 @@ const eslintConfig = defineConfig([
       eqeqeq: ["error", "smart"],
     },
   },
+  {
+    // Playwright fixtures receive a `use` callback; it is not React's `use` hook.
+    files: ["e2e/**"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
   // Must stay last: turns off stylistic rules that conflict with Prettier.
   prettier,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "next-env.d.ts",
+  ]),
 ]);
 
 export default eslintConfig;

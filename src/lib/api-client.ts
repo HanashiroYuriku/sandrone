@@ -133,7 +133,9 @@ function normalizeErrorBody(body: unknown, status: number, statusText: string): 
     (typeof body.title === "string" && body.title) ||
     fallback;
   const code = typeof body.code === "string" ? body.code : undefined;
-  const errors = normalizeFieldErrors(body.errors);
+  // `errors` (Laravel, Rails, many Node APIs) or `errorField` (e.g. Go APIs built on a
+  // `{ status, message, errorField }` envelope).
+  const errors = normalizeFieldErrors(body.errors ?? body.errorField);
 
   return { message, code, errors };
 }

@@ -151,6 +151,22 @@ describe("errors", () => {
     expect(error.isValidationError).toBe(true);
   });
 
+  it("reads field errors from an errorField map too", async () => {
+    const { client } = setup({}, () =>
+      json(
+        {
+          status: "UNPROCESSABLE_ENTITY",
+          message: "validation failed",
+          errorField: { email: "Email must be a valid email address" },
+        },
+        422,
+      ),
+    );
+    const error = await catchError(client.post("/auth/register", {}));
+    expect(error.fieldErrors).toEqual({ email: ["Email must be a valid email address"] });
+    expect(error.message).toBe("validation failed");
+  });
+
   it("normalizes array-shaped validation errors with nested paths", async () => {
     const { client } = setup({}, () =>
       json(

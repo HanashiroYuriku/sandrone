@@ -35,6 +35,9 @@ The repository uses `package-lock.json`; switching to pnpm or bun only needs a n
 | `eslint`                | `^9`      | `eslint-plugin-react`, `-import` and `-jsx-a11y` don't support ESLint 10 yet.                      |
 | `@tanstack/react-table` | `^8.21.3` | v9 (stable since Aug 2026) has a different API; the shadcn DataTable pattern targets v8.           |
 
+Last checked on 2026-12-01; Dependabot (`.github/dependabot.yml`) ignores these majors, so
+lift the pin here and there together once the plugins catch up.
+
 ### 4. `cn` package instead of `clsx` + `tailwind-merge`
 
 shadcn's `cn` package is a drop-in replacement for both, and the shadcn CLI now generates

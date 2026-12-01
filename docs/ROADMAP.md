@@ -14,6 +14,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 6. Automated tests & CI        | Done   |
 | 7. Excel & PDF export          | Done   |
 | 8. Docker images               | Done   |
+| 9. Dependency hygiene          | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -96,6 +97,13 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **`.dockerignore`**: no `node_modules`, build output, tests, docs or `.env` files in the build context. `NEXT_PUBLIC_*` values are build arguments.
 - **CI job `docker`**: builds both images, starts them and checks pages, the `/items` → `/items/` redirect, 404s and the non-root user.
 - Verified locally by running the standalone bundle the way the image does (`HOSTNAME=0.0.0.0`, `PORT`, `NODE_ENV=production`); Docker itself wasn't available on the development machine, so the images are first built by CI.
+
+## 9. Dependency hygiene (done)
+
+- `npm update` within the declared ranges (123 packages, lockfile only): `npm audit` went from 15 advisories (1 critical, 4 high, 10 moderate) to **0**, without any major upgrade or `--force`. One of them (`fast-uri`, via `@hookform/resolvers` → `ajv`) sat in a runtime dependency, although the app only imports the Zod resolver.
+- Majors still held back (checked 2026-12-01): ESLint 10 (`eslint-plugin-react`, `-import` and `-jsx-a11y` stop at ESLint 9) and TypeScript 7 (`typescript-eslint` supports `<6.1`).
+- **CI**: `npm audit --omit=dev --audit-level=high` fails the build on serious advisories in shipped code.
+- **Dependabot** (`.github/dependabot.yml`): weekly npm updates grouped into one minor/patch PR, held-back majors ignored, monthly GitHub Actions updates; CI runs on every PR.
 
 ## Later (not scheduled)
 

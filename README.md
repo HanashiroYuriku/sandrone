@@ -399,7 +399,7 @@ npm run test:e2e -- --project=export   # one mode
 
 No download needed on Windows: `npm run test:e2e:edge` uses the installed Microsoft Edge (extra arguments work the same, e.g. `npm run test:e2e:edge -- --project=export`). For another installed browser, set `PW_CHANNEL` (e.g. `chrome`). The demo data resets with every page load, so tests that need changed data (a sale reaching the dashboard) move between pages with in-app links, not `page.goto`.
 
-**CI** (`.github/workflows/ci.yml`) runs all of it on every push to `master` and on pull requests, and uploads the Playwright report when a test fails.
+**CI** (`.github/workflows/ci.yml`) runs all of it on every push to `master` and on pull requests, audits the production dependencies, builds and smoke-tests the Docker images, and uploads the Playwright report when a test fails. **Dependabot** opens a weekly pull request with minor and patch updates, which CI then verifies.
 
 ## Development Protocol
 

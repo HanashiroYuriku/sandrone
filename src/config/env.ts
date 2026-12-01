@@ -3,10 +3,10 @@ import { z } from "zod";
 /**
  * Zod-validated environment variables.
  *
- * This app is a static export, so every variable is public and inlined at build
- * time. Next.js only inlines `process.env.NEXT_PUBLIC_*` when it is written out
- * literally, which is why each one is listed by name below instead of passing
- * `process.env` whole.
+ * Core features must also run as a static export, so the browser only reads public
+ * `NEXT_PUBLIC_*` variables, inlined at build time. Next.js only inlines them when
+ * written out literally, which is why each one is listed by name below instead of
+ * passing `process.env` whole.
  *
  * To add a variable: add it to `.env.example`, to `schema`, and to `runtimeEnv`.
  */

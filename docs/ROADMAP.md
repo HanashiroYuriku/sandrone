@@ -20,6 +20,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 12. Dashboard report export    | Done   |
 | 13. Production hardening       | Done   |
 | 14. Accessibility checks       | Done   |
+| 15. Account recovery pages     | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -155,6 +156,13 @@ Found by a review of the finished template:
   - Accessible names that didn't contain the visible text (WCAG 2.5.3): the language button, the header search button and the kiosk product tiles now take their name from what is shown.
   - The cart totals `<dl>` contained a separator element.
 - **API client** also reads field errors from an `errorField` map (Go-style `{ status, message, errorField }` envelopes).
+
+## 15. Account recovery pages (done)
+
+- **`/reset-password?token=…`**: new password and confirmation; a refused or expired token shows the server's message, a weak password shows on the field; without a token the page offers a new link.
+- **`/verify-email?token=…`**: verifies on load (a query, deduplicated, so a one-time token is never spent twice) and shows the outcome; open to signed-in users too, so `GuestGuard` moved from the `(auth)` layout to the guest-only pages.
+- **Mock**: forgot-password "delivers" the reset link to a demo mailbox shown on the confirmation screen; reset tokens are single-use and expire after 30 minutes, and the new password works for the next sign-in; tokens starting with `mock-verify-` verify once. The mailbox is compiled out with the rest of the mock.
+- **Tests**: end-to-end for the whole reset journey (including the old password failing), refused and missing tokens, one-time verification, verification while signed in; both pages in the accessibility scan.
 
 ## Later (not scheduled)
 

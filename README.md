@@ -55,7 +55,7 @@ sandrone/
 │   └── serve-export.mjs     # Local preview of the static export (also used by the e2e tests)
 ├── src/
 │   ├── app/                 # Routes. Layouts and pages are Server Components by default
-│   │   ├── (auth)/          # Minimal centered layout: /login, /forgot-password
+│   │   ├── (auth)/          # Centered layout: /login, /forgot-password, /reset-password, /verify-email
 │   │   ├── (dashboard)/     # ERP/SaaS shell: sidebar, topbar, breadcrumbs, Cmd+K (/dashboard, /items)
 │   │   ├── (kiosk)/         # Fullscreen, touch-friendly shell (/kiosk)
 │   │   ├── error.tsx        # Error boundary; global-error.tsx and not-found.tsx alongside
@@ -448,7 +448,7 @@ Features may import each other's `api.ts`, `schemas.ts` and query keys (the kios
 
 1. **Point the client at it:** set `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_ENABLE_MOCK_API=false`.
 2. **Pick the auth mode:** `NEXT_PUBLIC_AUTH_MODE=cookie` if the backend sets httpOnly session cookies (recommended; allow the frontend origin with credentials in its CORS settings), or `bearer` for tokens in the `Authorization` header.
-3. **Match the auth endpoints and payloads** in `src/features/auth/api.ts` and `schemas.ts` (`/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout`). The user must carry `roles` and `permissions` (`resource.action` strings).
+3. **Match the auth endpoints and payloads** in `src/features/auth/api.ts` and `schemas.ts` (`/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`). The user must carry `roles` and `permissions` (`resource.action` strings); if your backend only sends a role, map it with `resolveRolePermissions` from `src/lib/permissions.ts`. Point the links in your reset and verification emails at `/reset-password?token=…` and `/verify-email?token=…`.
 4. **Match the list convention** in `src/lib/list-query.ts` (page, page size, search, sort and filter params) and the response envelopes in `src/lib/schemas.ts` (`{ data, meta: { page, pageSize, total, pageCount } }`).
 5. **Match the error shape:** the client reads `message`, `code` and `errors` (`{ field: ["message"] }` or `[{ field, message }]`) from error bodies; adjust `normalizeErrorBody` in `src/lib/api-client.ts` if yours differs.
 6. **Multi-tenant:** set `NEXT_PUBLIC_MULTI_TENANT=true`; every request then sends `X-Tenant-ID` with the tenant chosen in the switcher.

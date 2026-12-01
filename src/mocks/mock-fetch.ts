@@ -23,6 +23,7 @@ export interface MockHandler {
   handle: (context: MockContext) => Response | Promise<Response>;
 }
 
+/** A raw JSON response. Prefer `mockSuccess` / `mockError`, which follow the API contract. */
 export function mockJson(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -30,12 +31,67 @@ export function mockJson(data: unknown, status = 200): Response {
   });
 }
 
+/** HTTP status → the envelope's `status` kind (docs/API-CONTRACT.md). */
+const STATUS_KINDS: Record<number, string> = {
+  400: "BAD_REQUEST",
+  401: "UNAUTHORIZED",
+  403: "FORBIDDEN",
+  404: "DATA_NOT_FOUND",
+  405: "METHOD_NOT_ALLOWED",
+  409: "DATA_CONFLICT",
+  413: "PAYLOAD_TOO_LARGE",
+  422: "UNPROCESSABLE_ENTITY",
+  429: "TOO_MANY_REQUESTS",
+  500: "SERVER_ERROR",
+  503: "SERVICE_UNAVAILABLE",
+};
+
+function requestId(): string {
+  return `mock-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * A success envelope: `{ status: "SUCCESS", message, data?, meta?, requestId }`. Leave
+ * `data` undefined for actions without a body (logout, password reset…).
+ */
+export function mockSuccess(
+  data?: unknown,
+  {
+    httpStatus = 200,
+    message = "OK",
+    meta,
+  }: { httpStatus?: number; message?: string; meta?: unknown } = {},
+): Response {
+  return mockJson({ status: "SUCCESS", message, data, meta, requestId: requestId() }, httpStatus);
+}
+
+/**
+ * An error envelope: `{ status: "<KIND>", message, errorField?, requestId }`. Field errors
+ * are sent as `errorField`, one message per field. `code` is an optional finer reason
+ * (e.g. "OUT_OF_STOCK") that some endpoints add.
+ */
 export function mockError(
   status: number,
   message: string,
   extra: { code?: string; errors?: Record<string, string[]> } = {},
 ): Response {
-  return mockJson({ message, ...extra }, status);
+  const errorField = extra.errors
+    ? Object.fromEntries(
+        Object.entries(extra.errors).flatMap(([field, messages]) =>
+          messages[0] ? [[field, messages[0]]] : [],
+        ),
+      )
+    : undefined;
+  return mockJson(
+    {
+      status: STATUS_KINDS[status] ?? "SERVER_ERROR",
+      message,
+      code: extra.code,
+      errorField,
+      requestId: requestId(),
+    },
+    status,
+  );
 }
 
 export function mockNoContent(): Response {

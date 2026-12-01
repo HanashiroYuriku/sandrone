@@ -1,8 +1,15 @@
-import type { AuthUser } from "@/features/auth/schemas";
-import { forgotPasswordFormSchema, loginFormSchema } from "@/features/auth/schemas";
+import { ROLE_PERMISSIONS } from "@/config/roles";
+import {
+  type ApiUser,
+  type AuthUser,
+  forgotPasswordFormSchema,
+  loginFormSchema,
+  toAuthUser,
+} from "@/features/auth/schemas";
 import { createId } from "@/lib/utils";
-import { hasPermission, type Permission } from "@/lib/permissions";
-import { type MockHandler, mockError, mockJson, mockNoContent } from "@/mocks/mock-fetch";
+import { hasPermission, type Permission, resolveRolePermissions } from "@/lib/permissions";
+import { type MockHandler, mockError, mockSuccess } from "@/mocks/mock-fetch";
+import { mockZodError } from "@/mocks/utils";
 
 /** Demo accounts for the mock API. Every account uses the password below. */
 export const DEMO_PASSWORD = "password";
@@ -10,39 +17,55 @@ export const DEMO_PASSWORD = "password";
 const seleniasync = { id: "seleniasync", name: "Seleniasync" };
 const seleniasyncRetail = { id: "seleniasync-retail", name: "Seleniasync Retail" };
 
-export const demoUsers: readonly AuthUser[] = [
+/**
+ * The demo users as the API sends them from `GET /users/me`: one `role` each, mapped to
+ * permissions by src/config/roles.ts. `tenants` is an optional extension of the contract,
+ * used here to demo the tenant switcher.
+ */
+export const demoUsers: readonly ApiUser[] = [
   {
     id: "u-admin",
-    name: "Hanashiro Yuriku",
+    username: "hanashiro.yuriku",
+    displayName: "Hanashiro Yuriku",
     email: "admin@seleniasync.com",
-    avatarUrl: null,
-    roles: ["admin"],
-    permissions: ["*"],
+    role: "admin",
+    emailVerified: true,
+    createdAt: "2026-01-05T08:00:00Z",
     tenants: [seleniasync, seleniasyncRetail],
   },
   {
     id: "u-manager",
-    name: "Yuriku",
+    username: "yuriku",
+    displayName: "Yuriku",
     email: "manager@seleniasync.com",
-    avatarUrl: null,
-    roles: ["manager"],
-    permissions: ["dashboard.read", "items.*", "kiosk.access"],
+    role: "manager",
+    emailVerified: true,
+    createdAt: "2026-02-10T08:00:00Z",
     tenants: [seleniasync],
   },
   {
     id: "u-cashier",
-    name: "Riku",
+    username: "riku",
+    displayName: "Riku",
     email: "cashier@seleniasync.com",
-    avatarUrl: null,
-    roles: ["cashier"],
-    permissions: ["kiosk.access", "items.read"],
+    role: "cashier",
+    emailVerified: true,
+    createdAt: "2026-03-15T08:00:00Z",
     tenants: [seleniasync],
   },
 ];
 
-const ACCESS_TOKEN_TTL_MS = 15 * 60_000;
+/** What a demo account may do, for the login screen's account picker. */
+export function demoPermissions(user: ApiUser) {
+  return user.permissions ?? resolveRolePermissions([user.role], ROLE_PERMISSIONS);
+}
+
+const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60_000;
 /** Cookie mode can't read httpOnly cookies in the browser, so the mock remembers the user here. */
 const COOKIE_SESSION_KEY = "sandrone-mock-session";
+/** Live refresh tokens: token → user id. Each is used once (rotation), like the real API. */
+const REFRESH_TOKENS_KEY = "sandrone-mock-refresh-tokens";
 
 /*
  * Account recovery in the mock. A real backend emails links; the mock "delivers" them to a
@@ -88,22 +111,44 @@ function passwordFor(email: string): string {
   return readJson<Record<string, string>>(PASSWORDS_KEY, {})[email.toLowerCase()] ?? DEMO_PASSWORD;
 }
 
+/** A token pair shaped like the API's login and refresh responses. */
 function issueTokens(userId: string) {
+  const now = Date.now();
+  const accessExpiresAt = now + ACCESS_TOKEN_TTL_SECONDS * 1000;
+  const refreshToken = `mock-refresh.${userId}.${createId()}`;
+  writeJson(REFRESH_TOKENS_KEY, {
+    ...readJson<Record<string, string>>(REFRESH_TOKENS_KEY, {}),
+    [refreshToken]: userId,
+  });
   return {
-    accessToken: `mock-access.${userId}.${Date.now() + ACCESS_TOKEN_TTL_MS}`,
-    refreshToken: `mock-refresh.${userId}`,
+    accessToken: `mock-access.${userId}.${accessExpiresAt}`,
+    refreshToken,
+    tokenType: "Bearer",
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    accessExpiresAt: new Date(accessExpiresAt).toISOString(),
+    refreshExpiresAt: new Date(now + REFRESH_TOKEN_TTL_MS).toISOString(),
   };
 }
 
-function findUser(id: string | undefined): AuthUser | undefined {
+/** Removes a refresh token; returns the user it belonged to, if it was live. */
+function revokeRefreshToken(token: string): string | undefined {
+  const { [token]: userId, ...rest } = readJson<Record<string, string>>(REFRESH_TOKENS_KEY, {});
+  writeJson(REFRESH_TOKENS_KEY, rest);
+  return userId;
+}
+
+function readRefreshToken(payload: unknown): string | undefined {
+  return typeof payload === "object" && payload !== null && "refreshToken" in payload
+    ? String(payload.refreshToken)
+    : undefined;
+}
+
+function findUser(id: string | undefined): ApiUser | undefined {
   return demoUsers.find((user) => user.id === id);
 }
 
-/**
- * Resolves the caller from the bearer token, or from the mock cookie session.
- * Exported so other features' mock handlers can protect their endpoints.
- */
-export function getMockUser(request: Request): AuthUser | undefined {
+/** The caller as the API user, from the bearer token or the mock cookie session. */
+function getMockApiUser(request: Request): ApiUser | undefined {
   const header = request.headers.get("Authorization");
   if (header?.startsWith("Bearer ")) {
     const [kind, userId, expiresAt] = header.slice("Bearer ".length).split(".");
@@ -111,6 +156,15 @@ export function getMockUser(request: Request): AuthUser | undefined {
     return findUser(userId);
   }
   return findUser(window.localStorage.getItem(COOKIE_SESSION_KEY) ?? undefined);
+}
+
+/**
+ * Resolves the caller, with permissions, from the bearer token or the mock cookie
+ * session. Exported so other features' mock handlers can protect their endpoints.
+ */
+export function getMockUser(request: Request): AuthUser | undefined {
+  const user = getMockApiUser(request);
+  return user ? toAuthUser(user) : undefined;
 }
 
 /**
@@ -127,10 +181,18 @@ export function requireMockPermission(
   const user = getMockUser(request);
   if (!user) return mockError(401, "Not signed in.");
   if (!hasPermission(user, permission)) {
-    return mockError(403, "You don't have permission to do this.", { code: "FORBIDDEN" });
+    return mockError(403, "You don't have permission to do this.");
   }
   return user;
 }
+
+const invalidLink = () =>
+  mockError(400, "This link is invalid or has expired. Request a new one.", {
+    code: "INVALID_TOKEN",
+  });
+
+const tooShort = (field: string) =>
+  mockError(422, "Validation failed", { errors: { [field]: ["Use at least 8 characters."] } });
 
 export const authMockHandlers: MockHandler[] = [
   {
@@ -138,14 +200,7 @@ export const authMockHandlers: MockHandler[] = [
     path: "/auth/login",
     handle: async ({ body }) => {
       const parsed = loginFormSchema.safeParse(await body());
-      if (!parsed.success) {
-        return mockError(422, "Check the highlighted fields.", {
-          code: "VALIDATION_ERROR",
-          errors: Object.fromEntries(
-            parsed.error.issues.map((issue) => [issue.path.join("."), [issue.message]]),
-          ),
-        });
-      }
+      if (!parsed.success) return mockZodError(parsed.error);
 
       const user = demoUsers.find(
         (candidate) => candidate.email.toLowerCase() === parsed.data.email.toLowerCase(),
@@ -155,53 +210,88 @@ export const authMockHandlers: MockHandler[] = [
       }
 
       window.localStorage.setItem(COOKIE_SESSION_KEY, user.id);
-      return mockJson({ user, tokens: issueTokens(user.id) });
+      return mockSuccess(issueTokens(user.id), { message: "Login successful" });
     },
   },
   {
     method: "POST",
     path: "/auth/refresh",
     handle: async ({ body }) => {
-      const payload = await body();
-      const token =
-        typeof payload === "object" && payload !== null && "refreshToken" in payload
-          ? String(payload.refreshToken)
-          : undefined;
+      const token = readRefreshToken(await body());
 
       if (token === undefined) {
         // Cookie mode: the "refresh cookie" is the mock session itself.
         return window.localStorage.getItem(COOKIE_SESSION_KEY)
-          ? mockNoContent()
+          ? mockSuccess(undefined, { message: "Token refreshed" })
           : mockError(401, "Session expired.");
       }
 
-      const [kind, userId] = token.split(".");
-      const user = kind === "mock-refresh" ? findUser(userId) : undefined;
-      return user ? mockJson(issueTokens(user.id)) : mockError(401, "Session expired.");
+      // Rotation: the presented token is spent and a new pair is issued.
+      const user = findUser(revokeRefreshToken(token));
+      return user
+        ? mockSuccess(issueTokens(user.id), { message: "Token refreshed" })
+        : mockError(401, "Session expired.");
     },
   },
   {
     method: "GET",
-    path: "/auth/me",
+    path: "/users/me",
     handle: ({ request }) => {
-      const user = getMockUser(request);
-      return user ? mockJson(user) : mockError(401, "Not signed in.");
+      const user = getMockApiUser(request);
+      return user ? mockSuccess(user) : mockError(401, "Not signed in.");
     },
   },
   {
     method: "POST",
     path: "/auth/logout",
-    handle: () => {
+    handle: async ({ body }) => {
+      const token = readRefreshToken(await body());
+      if (token) revokeRefreshToken(token);
       window.localStorage.removeItem(COOKIE_SESSION_KEY);
-      return mockNoContent();
+      return mockSuccess(undefined, { message: "Logged out" });
     },
   },
   {
     method: "POST",
-    path: "/auth/forgot-password",
+    path: "/auth/logout-all",
+    handle: ({ request }) => {
+      const user = getMockApiUser(request);
+      if (!user) return mockError(401, "Not signed in.");
+      const tokens = readJson<Record<string, string>>(REFRESH_TOKENS_KEY, {});
+      writeJson(
+        REFRESH_TOKENS_KEY,
+        Object.fromEntries(Object.entries(tokens).filter(([, userId]) => userId !== user.id)),
+      );
+      window.localStorage.removeItem(COOKIE_SESSION_KEY);
+      return mockSuccess(undefined, { message: "Logged out from all sessions" });
+    },
+  },
+  {
+    method: "PUT",
+    path: "/auth/password",
+    handle: async ({ request, body }) => {
+      const user = getMockApiUser(request);
+      if (!user) return mockError(401, "Not signed in.");
+      const payload = (await body()) as
+        { currentPassword?: unknown; newPassword?: unknown } | undefined;
+      const newPassword = typeof payload?.newPassword === "string" ? payload.newPassword : "";
+      if (payload?.currentPassword !== passwordFor(user.email)) {
+        return mockError(400, "Current password is incorrect.", { code: "INVALID_CREDENTIALS" });
+      }
+      if (newPassword.length < 8) return tooShort("newPassword");
+      writeJson(PASSWORDS_KEY, {
+        ...readJson<Record<string, string>>(PASSWORDS_KEY, {}),
+        [user.email.toLowerCase()]: newPassword,
+      });
+      return mockSuccess(undefined, { message: "Password changed" });
+    },
+  },
+  {
+    method: "POST",
+    path: "/auth/password/forgot",
     handle: async ({ body }) => {
       const parsed = forgotPasswordFormSchema.safeParse(await body());
-      if (!parsed.success) return mockError(422, "Enter a valid email address.");
+      if (!parsed.success) return mockZodError(parsed.error);
 
       const email = parsed.data.email.toLowerCase();
       if (demoUsers.some((user) => user.email.toLowerCase() === email)) {
@@ -223,47 +313,40 @@ export const authMockHandlers: MockHandler[] = [
         writeJson(MAILBOX_KEY, [mail, ...readMockMailbox()].slice(0, 10));
       }
       // Always succeed, so the endpoint doesn't reveal which emails have accounts.
-      return mockNoContent();
+      return mockSuccess(undefined, {
+        message: "If the email is registered, a reset link has been sent",
+      });
     },
   },
   {
     method: "POST",
-    path: "/auth/reset-password",
+    path: "/auth/password/reset",
     handle: async ({ body }) => {
-      const payload = (await body()) as { token?: unknown; password?: unknown } | undefined;
+      const payload = (await body()) as { token?: unknown; newPassword?: unknown } | undefined;
       const token = typeof payload?.token === "string" ? payload.token : "";
-      const password = typeof payload?.password === "string" ? payload.password : "";
-      if (password.length < 8) {
-        return mockError(422, "Check the highlighted fields.", {
-          code: "VALIDATION_ERROR",
-          errors: { password: ["Use at least 8 characters."] },
-        });
-      }
+      const newPassword = typeof payload?.newPassword === "string" ? payload.newPassword : "";
+      if (newPassword.length < 8) return tooShort("newPassword");
 
       const tokens = readJson<Record<string, { email: string; expiresAt: number }>>(
         RESET_TOKENS_KEY,
         {},
       );
       const entry = tokens[token];
-      if (!entry || entry.expiresAt < Date.now()) {
-        return mockError(400, "This link is invalid or has expired. Request a new one.", {
-          code: "INVALID_TOKEN",
-        });
-      }
+      if (!entry || entry.expiresAt < Date.now()) return invalidLink();
 
       // One use only.
       const { [token]: _used, ...rest } = tokens;
       writeJson(RESET_TOKENS_KEY, rest);
       writeJson(PASSWORDS_KEY, {
         ...readJson<Record<string, string>>(PASSWORDS_KEY, {}),
-        [entry.email]: password,
+        [entry.email]: newPassword,
       });
-      return mockNoContent();
+      return mockSuccess(undefined, { message: "Password has been reset" });
     },
   },
   {
     method: "POST",
-    path: "/auth/verify-email",
+    path: "/auth/email/verify",
     handle: async ({ body }) => {
       const payload = (await body()) as { token?: unknown } | undefined;
       const token = typeof payload?.token === "string" ? payload.token : "";
@@ -274,7 +357,15 @@ export const authMockHandlers: MockHandler[] = [
         });
       }
       writeJson(VERIFIED_TOKENS_KEY, [...used, token]);
-      return mockNoContent();
+      return mockSuccess(undefined, { message: "Email verified" });
     },
+  },
+  {
+    method: "POST",
+    path: "/auth/email/resend",
+    handle: () =>
+      mockSuccess(undefined, {
+        message: "If the email needs verification, a new link has been sent",
+      }),
   },
 ];

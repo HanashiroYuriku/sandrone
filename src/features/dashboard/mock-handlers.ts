@@ -6,7 +6,7 @@ import {
 } from "@/features/dashboard/schemas";
 import type { ItemCategory } from "@/features/items/schemas";
 import { getMockOrders, type MockOrder } from "@/features/kiosk/mock-handlers";
-import { mockJson, type MockHandler } from "@/mocks/mock-fetch";
+import { mockSuccess, type MockHandler } from "@/mocks/mock-fetch";
 import { mockValidationError } from "@/mocks/utils";
 
 const DAY_MS = 86_400_000;
@@ -94,7 +94,7 @@ export const dashboardMockHandlers: MockHandler[] = [
           .map(([category, revenue]) => ({ category, revenue }))
           .sort((a, b) => b.revenue - a.revenue),
       };
-      return mockJson({ data: summary });
+      return mockSuccess(summary);
     },
   },
 ];

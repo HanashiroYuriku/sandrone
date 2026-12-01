@@ -11,6 +11,11 @@ export interface ApplyServerErrorsOptions<T extends FieldValues> {
    * instead of being set on a field nobody can see. Omit to accept every key.
    */
   fields?: readonly FieldPath<T>[];
+  /**
+   * Server field name → form field name, for requests whose body names a field differently
+   * from the form (e.g. `{ newPassword: "password" }`).
+   */
+  rename?: Readonly<Record<string, FieldPath<T>>>;
 }
 
 /**
@@ -24,13 +29,14 @@ export interface ApplyServerErrorsOptions<T extends FieldValues> {
 export function applyServerErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
-  { fields }: ApplyServerErrorsOptions<T> = {},
+  { fields, rename }: ApplyServerErrorsOptions<T> = {},
 ): void {
   const unmatched: string[] = [];
   let focused = false;
 
   if (ApiError.is(error)) {
-    for (const [key, messages] of Object.entries(error.fieldErrors)) {
+    for (const [serverKey, messages] of Object.entries(error.fieldErrors)) {
+      const key = rename?.[serverKey] ?? serverKey;
       const message = messages[0];
       if (!message) continue;
       if (fields && !fields.includes(key as FieldPath<T>)) {

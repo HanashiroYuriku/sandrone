@@ -10,7 +10,7 @@ import {
   type Product,
 } from "@/features/kiosk/schemas";
 import { createId } from "@/lib/utils";
-import { mockError, mockJson, type MockHandler } from "@/mocks/mock-fetch";
+import { mockError, mockSuccess, type MockHandler } from "@/mocks/mock-fetch";
 import { createRandom, mockZodError } from "@/mocks/utils";
 
 /* -------------------------------------------------------------------------- */
@@ -158,7 +158,7 @@ export const kioskMockHandlers: MockHandler[] = [
         .filter(isSellable)
         .map(toProduct)
         .sort((a, b) => a.name.localeCompare(b.name, "id-ID"));
-      return mockJson({ data: products });
+      return mockSuccess(products);
     },
   },
   {
@@ -171,7 +171,7 @@ export const kioskMockHandlers: MockHandler[] = [
       // A repeated key (retry, offline queue, second tab) gets the original order back.
       const idempotencyKey = request.headers.get("Idempotency-Key");
       const earlier = idempotencyKey ? ordersByKey.get(idempotencyKey) : undefined;
-      if (earlier) return mockJson({ data: earlier }, 200);
+      if (earlier) return mockSuccess(earlier);
 
       const parsed = checkoutSchema.safeParse(await body());
       if (!parsed.success) return mockZodError(parsed.error);
@@ -230,7 +230,7 @@ export const kioskMockHandlers: MockHandler[] = [
 
       const { salesByCategory: _internal, ...receipt } = order;
       if (idempotencyKey) ordersByKey.set(idempotencyKey, receipt);
-      return mockJson({ data: receipt }, 201);
+      return mockSuccess(receipt, { httpStatus: 201, message: "Order placed" });
     },
   },
 ];

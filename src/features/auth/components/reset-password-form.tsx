@@ -69,7 +69,11 @@ export function ResetPasswordForm() {
       {
         // A bad or expired token comes back as a general error (root); a weak password
         // as an error on the password field.
-        onError: (error) => applyServerErrors(error, form.setError, { fields: ["password"] }),
+        onError: (error) =>
+          applyServerErrors(error, form.setError, {
+            fields: ["password"],
+            rename: { newPassword: "password" },
+          }),
       },
     );
   }

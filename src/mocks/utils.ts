@@ -22,7 +22,7 @@ export function mockValidationError(
   errors: FieldErrors,
   message = "Some fields need attention.",
 ): Response {
-  return mockError(422, message, { code: "VALIDATION_ERROR", errors });
+  return mockError(422, message, { errors });
 }
 
 /** Turns a failed Zod parse into a 422, keyed by field path ("lines.0.quantity"). */

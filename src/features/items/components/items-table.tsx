@@ -70,7 +70,7 @@ export function ItemsTable() {
   const table = useDataTable({
     columns,
     data: query.data?.data ?? NO_ITEMS,
-    rowCount: query.data?.meta.total ?? 0,
+    rowCount: query.data?.meta.totalRecords ?? 0,
     state,
     getRowId: (item) => item.id,
     enableRowSelection: true,
@@ -84,11 +84,11 @@ export function ItemsTable() {
     await exportRows(format, result.data, exportColumns, {
       filename: datedFilename("items"),
       title: t("items.title"),
-      subtitle: describeView(t, state, result.meta.total),
+      subtitle: describeView(t, state, result.meta.totalRecords),
     });
-    if (result.meta.total > result.data.length) {
+    if (result.meta.totalRecords > result.data.length) {
       toast.warning(t("items.export.partial", { count: result.data.length }), {
-        description: t("items.export.partialHint", { total: result.meta.total }),
+        description: t("items.export.partialHint", { total: result.meta.totalRecords }),
       });
     } else {
       toast.success(t("items.export.done", { count: result.data.length }));
@@ -107,7 +107,7 @@ export function ItemsTable() {
         <DataTableToolbar table={table} state={state} searchPlaceholder={t("items.search")}>
           <DataTableExportButton
             onExport={exportMatching}
-            disabled={!query.data || query.data.meta.total === 0}
+            disabled={!query.data || query.data.meta.totalRecords === 0}
           />
         </DataTableToolbar>
       }

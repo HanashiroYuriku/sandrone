@@ -24,8 +24,13 @@ export function registerAuth(): void {
       if (!user) return false;
       if (env.NEXT_PUBLIC_AUTH_MODE === "bearer" && !tokens?.refreshToken) return false;
 
+      // The refresh token rotates: keep the new pair (the old refresh token is now revoked).
       const refreshed = await authApi.refresh(tokens?.refreshToken);
-      if (refreshed) auth().setTokens(refreshed);
+      if (refreshed)
+        auth().setTokens({
+          ...refreshed,
+          refreshToken: refreshed.refreshToken ?? tokens?.refreshToken,
+        });
       return true;
     },
 

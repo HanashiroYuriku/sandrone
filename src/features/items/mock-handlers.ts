@@ -12,9 +12,9 @@ import {
   type ItemStatus,
 } from "@/features/items/schemas";
 import { parseListQuery } from "@/lib/list-query";
-import { mockError, mockJson, mockNoContent, type MockHandler } from "@/mocks/mock-fetch";
+import { buildPaginationMeta } from "@/lib/schemas";
+import { mockError, mockSuccess, type MockHandler } from "@/mocks/mock-fetch";
 import { createRandom, mockValidationError, mockZodError } from "@/mocks/utils";
-import type { PaginatedResponse } from "@/types/api";
 
 /* -------------------------------------------------------------------------- */
 /* Seed data: generated from a fixed seed, so every visitor sees the same list */
@@ -156,14 +156,10 @@ export const itemMockHandlers: MockHandler[] = [
         rows = rows.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
       }
 
-      const total = rows.length;
-      const pageCount = Math.ceil(total / pageSize);
       const start = (page - 1) * pageSize;
-      const body: PaginatedResponse<Item> = {
-        data: rows.slice(start, start + pageSize),
-        meta: { page, pageSize, total, pageCount },
-      };
-      return mockJson(body);
+      return mockSuccess(rows.slice(start, start + pageSize), {
+        meta: buildPaginationMeta(rows.length, page, pageSize),
+      });
     },
   },
   {
@@ -173,7 +169,7 @@ export const itemMockHandlers: MockHandler[] = [
       const auth = requireMockPermission(request, "items.read");
       if (auth instanceof Response) return auth;
       const item = mockItems.find((candidate) => candidate.id === params.id);
-      return item ? mockJson({ data: item }) : notFound();
+      return item ? mockSuccess(item) : notFound();
     },
   },
   {
@@ -196,7 +192,7 @@ export const itemMockHandlers: MockHandler[] = [
         updatedAt: now,
       };
       mockItems.unshift(item);
-      return mockJson({ data: item }, 201);
+      return mockSuccess(item, { httpStatus: 201, message: "Item created" });
     },
   },
   {
@@ -215,7 +211,7 @@ export const itemMockHandlers: MockHandler[] = [
 
       const item: Item = { ...current, ...parsed.data, updatedAt: new Date().toISOString() };
       mockItems[index] = item;
-      return mockJson({ data: item });
+      return mockSuccess(item, { message: "Item updated" });
     },
   },
   {
@@ -227,7 +223,7 @@ export const itemMockHandlers: MockHandler[] = [
       const index = mockItems.findIndex((candidate) => candidate.id === params.id);
       if (index === -1) return notFound();
       mockItems.splice(index, 1);
-      return mockNoContent();
+      return mockSuccess(undefined, { message: "Item deleted" });
     },
   },
   {
@@ -242,7 +238,7 @@ export const itemMockHandlers: MockHandler[] = [
       for (let index = mockItems.length - 1; index >= 0; index -= 1) {
         if (ids.has(mockItems[index]?.id ?? "")) mockItems.splice(index, 1);
       }
-      return mockNoContent();
+      return mockSuccess(undefined, { message: "Items deleted" });
     },
   },
 ];

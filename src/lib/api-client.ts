@@ -132,7 +132,14 @@ function normalizeErrorBody(body: unknown, status: number, statusText: string): 
     (typeof body.detail === "string" && body.detail) ||
     (typeof body.title === "string" && body.title) ||
     fallback;
-  const code = typeof body.code === "string" ? body.code : undefined;
+  // A specific `code` if the backend sends one, else the envelope's `status` kind
+  // (e.g. "UNPROCESSABLE_ENTITY"; see docs/API-CONTRACT.md).
+  const code =
+    typeof body.code === "string"
+      ? body.code
+      : typeof body.status === "string"
+        ? body.status
+        : undefined;
   // `errors` (Laravel, Rails, many Node APIs) or `errorField` (e.g. Go APIs built on a
   // `{ status, message, errorField }` envelope).
   const errors = normalizeFieldErrors(body.errors ?? body.errorField);

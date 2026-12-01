@@ -26,7 +26,7 @@ const schema = z.object({
       message: "Must be an absolute URL or a path starting with '/'",
     })
     .transform((value) => value.replace(/\/+$/, ""))
-    .default("http://localhost:8080/api"),
+    .default("http://localhost:8000/api/v1"),
   NEXT_PUBLIC_AUTH_MODE: z.enum(["bearer", "cookie"]).default("bearer"),
   NEXT_PUBLIC_ENABLE_MOCK_API: booleanString.default(true),
   NEXT_PUBLIC_MULTI_TENANT: booleanString.default(false),

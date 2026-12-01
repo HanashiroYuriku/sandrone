@@ -10,6 +10,7 @@ import { LOGIN_PATH, readNextParam } from "@/features/auth/redirect";
 import type {
   AuthUser,
   ForgotPasswordFormValues,
+  LoginFormValues,
   ResetPasswordPayload,
   Tenant,
 } from "@/features/auth/schemas";
@@ -75,7 +76,19 @@ export function useLogin() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: authApi.login,
+    // Login returns tokens only; the user comes from /users/me, called with the new token.
+    mutationFn: async (values: LoginFormValues) => {
+      const store = useAuthStore.getState();
+      const tokens = await authApi.login(values);
+      if (tokens) store.setTokens(tokens);
+      try {
+        const user = await authApi.me();
+        return { user, tokens };
+      } catch (error) {
+        store.clearSession();
+        throw error;
+      }
+    },
     onSuccess: ({ user, tokens }) => {
       queryClient.clear();
       useAuthStore.getState().setSession(user, tokens);
@@ -91,8 +104,10 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: async () => {
-      // Signing out locally must work even when the server call fails.
-      await authApi.logout().catch(() => undefined);
+      // Revoke this device's refresh token. Signing out locally must work even when the
+      // server call fails.
+      const refreshToken = useAuthStore.getState().tokens?.refreshToken;
+      await authApi.logout(refreshToken).catch(() => undefined);
     },
     onSettled: () => {
       useAuthStore.getState().clearSession({ signedOut: true });

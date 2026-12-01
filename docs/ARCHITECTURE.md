@@ -227,6 +227,24 @@ Stock shown on the tiles stays optimistically reduced for queued sales until the
 The client can't know whether a queued sale will be accepted, so the server's answer on sync
 (sent, or refused with a reason) is the source of truth.
 
+### 26. Client-side i18n without locale routes
+
+Locale-prefixed routes (`/id/items`) need a server or middleware to pick the language, which
+a static export doesn't have. The language is therefore chosen on the client (browser
+language, then the user's stored choice) and applied by `I18nProvider`, which re-renders the
+app once when it changes, so formatted numbers and dates update too. Prerendered HTML and the
+first client render use `siteConfig.defaultLocale`; guards show skeletons until the session
+loads, so users rarely see the switch. Projects that need SEO-friendly translated URLs can
+move to `next-intl` with routing in `server` mode; the dictionaries carry over.
+
+Dictionaries are plain typed objects. English is the reference: `Messages` is derived from it
+and every other language is typed against it, so missing keys are compile errors and a unit
+test checks that placeholders match. Messages that depend on a count use `{ one, other }`
+and `Intl.PluralRules`; Indonesian needs only `other`.
+
+Strings that are not UI (permission names, role names, data from the backend, mock server
+messages) are not translated.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -259,6 +277,9 @@ The client can't know whether a queued sale will be accepted, so the server's an
 - **Stop `npm run dev` before installing or updating packages.** A dev server that runs (or caches) while `node_modules` changes can keep a stale "can't resolve" result, e.g. `Can't resolve 'shadcn/tailwind.css'`. Stop it, delete `.next/`, start it again, then hard-refresh the browser tab: errors printed as `[browser]` right after a restart are the old tab replaying what it showed before.
 - **React Query pauses work while offline** (`networkMode: "online"`, the default): queries and mutations wait instead of failing. That is right for reads; for an action that must complete offline, set `networkMode: "always"` and handle the offline case, as `useCheckout` does.
 - **The mock API can't tell it's offline by itself**: it runs in the page, so `createMockFetch` checks `navigator.onLine` to fail like a real request would.
+- **Nothing imported by a Server Component may import React hooks.** `src/lib/utils.ts` (used by Server Components) reads the language, so the language store uses `zustand/vanilla`; the hooks live in `src/lib/i18n/react.tsx`. Importing `zustand`'s `create` there breaks the build with "useSyncExternalStore ... Client Components".
+- **shadcn primitives were edited for i18n**: `dialog.tsx`, `sheet.tsx` ("Close") and `sidebar.tsx` (toggle and mobile sheet labels) call `useTranslations`. Re-apply after `shadcn add ... --overwrite`.
+- **Page metadata titles stay in the default language** in the prerendered HTML; `I18nProvider` sets `document.title` in the active language after load, and keeps it there with a `MutationObserver`, because Next.js rewrites the title from metadata on client navigations, sometimes after React effects have run.
 - **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
 - **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
 - **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.

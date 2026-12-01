@@ -16,6 +16,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 8. Docker images               | Done   |
 | 9. Dependency hygiene          | Done   |
 | 10. Offline kiosk sales        | Done   |
+| 11. Internationalization       | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -116,7 +117,15 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **Mock backend**: `createMockFetch` fails like the network when `navigator.onLine` is false, so the offline flow can be tried with the browser's offline switch.
 - **Tests**: unit tests for the queue rules, the storage fallback and `createId`; end-to-end tests that sell offline, check IndexedDB, reconnect and reload.
 
+## 11. Internationalization (done)
+
+- **`src/lib/i18n/`**: languages (`config.ts`: `id`, `en`), typed dictionaries (`messages/en.ts`, `messages/id.ts`; `Messages` derives from English, so a missing key fails the build), translator with placeholders and `Intl.PluralRules` (`translate.ts`), framework-free language store (`store.ts`, persisted to localStorage) and React bindings (`react.tsx`: `useTranslations`, `useLocale`, `I18nProvider`). Zero dependencies; no locale routes, so it works in static exports.
+- **Every UI string** moved to the dictionaries (about 270 messages): shells, guards, auth, forms, DataTable, items, kiosk, dashboard, error and 404 pages, and the shadcn primitives' built-in labels (dialog/sheet "Close", sidebar).
+- **Language choice**: browser language by default; user menu, command palette and a language button on the sign-in and kiosk screens; `<html lang>` and the tab title follow.
+- **Formats**: `formatCurrency`, `formatNumber`, `formatDate` use `id-ID` or `en-ID`.
+- **Validation and errors**: Zod messages and the API client's own errors are message keys, translated where shown; requests send `Accept-Language`.
+- **Tests**: unit tests for lookups, placeholders, plurals, key detection and that both dictionaries have the same keys and placeholders; end-to-end tests for an Indonesian browser, switching from the user menu, sign-in page and command palette, and the choice surviving a reload. The existing suite runs in English.
+
 ## Later (not scheduled)
 
 - Dashboard report export (KPIs and both charts' data as an Excel workbook or a PDF report), on top of `exportRows`.
-- i18n: UI strings are English, formats are `id-ID`.

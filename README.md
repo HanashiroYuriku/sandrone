@@ -38,6 +38,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
 10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart, optimistic checkout and an offline sales queue, all running on the in-browser mock API so you can try every flow before a backend exists.
 11. **Tested in Every Build Mode:** Unit tests for the core library and an end-to-end suite that runs every user flow against both the server build and the static export, on every push.
+12. **Two Languages, Typed:** Bahasa Indonesia and English with a language menu, browser-language detection, plural rules, locale-aware number and date formats, and a compile-time check that every language has every message. Works in static exports (no locale routes).
 
 ## Project Structure
 
@@ -75,7 +76,7 @@ sandrone/
 │   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, exports
 │   │   └── kiosk/           # Touch product grid, cart, optimistic checkout, offline queue (IndexedDB)
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
-│   ├── lib/                 # api-client, permissions, query-client, list-query, form, export, schemas, utils
+│   ├── lib/                 # api-client, permissions, query-client, i18n/, list-query, form, export, utils
 │   ├── mocks/               # In-browser mock backend (NEXT_PUBLIC_ENABLE_MOCK_API=true) and its helpers
 │   ├── providers/           # AppProviders: theme, nuqs, React Query, tooltips, toaster, API setup
 │   └── types/               # Shared API contracts: PaginatedResponse<T>, ListParams, ...
@@ -345,6 +346,23 @@ Destructive actions go through `ConfirmDialog`: pass `onConfirm={() => remove.mu
 ### Charts
 
 Charts use the shadcn `ChartContainer` around Recharts, colored with the `--chart-1` … `--chart-5` tokens. Wrap each chart in `ChartCard`, which adds a "Chart / Table" switch: every chart has a table twin, so values never depend on hovering. See `src/features/dashboard/components/` for an area chart and a ranked bar chart.
+
+### Languages (i18n)
+
+UI text lives in typed dictionaries: [src/lib/i18n/messages/en.ts](src/lib/i18n/messages/en.ts) (the reference) and [id.ts](src/lib/i18n/messages/id.ts). The UI starts in the browser's language (falling back to `siteConfig.defaultLocale`), and users can switch in the user menu, the command palette, or the language button on the sign-in and kiosk screens; the choice is remembered on the device.
+
+```tsx
+const { t } = useTranslations();
+t("items.title"); // "Items" / "Barang"
+t("items.delete.oneTitle", { name }); // placeholders
+t("items.count", { count: 3 }); // "3 items" / "3 barang" (plural rules)
+```
+
+- **Keys are type-checked**: a typo or a key missing from `id.ts` fails `npm run check`.
+- **Zod messages are keys** (`z.email("validation.email")`); the form wrappers translate them. Messages from the server are shown as sent, and every request carries `Accept-Language` so the backend can localize them.
+- **Formats follow the language**: `formatCurrency`, `formatDate` and friends use `id-ID` or `en-ID` (English words, Indonesian number and date style).
+- **Add a language**: add its code to `LOCALES` and `LOCALE_INFO` in [src/lib/i18n/config.ts](src/lib/i18n/config.ts), copy `en.ts` to `<code>.ts` and translate it (the compiler lists what's missing), and register it in [messages/index.ts](src/lib/i18n/messages/index.ts).
+- **Outside React** (toasts in callbacks, non-component code), use `translate(key, params)` from `@/lib/i18n/translate`.
 
 ### Density and Touch Modes
 

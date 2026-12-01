@@ -30,11 +30,12 @@ export function SiteHeader() {
           variant="outline"
           className="h-8 w-9 justify-center px-0 text-muted-foreground sm:w-56 sm:justify-start sm:px-2.5"
           onClick={() => openPalette(true)}
-          aria-label={t("commandPalette.open")}
           aria-keyshortcuts="Control+K Meta+K"
         >
           <SearchIcon aria-hidden />
           <span className="hidden sm:inline">{t("commandPalette.search")}</span>
+          {/* Icon-only on small screens: give it a name there; wider, the visible text is it. */}
+          <span className="sr-only sm:hidden">{t("commandPalette.open")}</span>
           <KbdGroup className="ml-auto hidden sm:inline-flex">
             <Kbd>{isApple ? "⌘" : "Ctrl"}</Kbd>
             <Kbd>K</Kbd>

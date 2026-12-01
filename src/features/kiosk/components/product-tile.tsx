@@ -34,13 +34,6 @@ export function ProductTile({ product }: { product: Product }) {
       type="button"
       onClick={() => add(product)}
       disabled={soldOut}
-      aria-label={[
-        t("kiosk.products.add", { name: product.name }),
-        formatCurrency(product.price),
-        stockLabel,
-      ]
-        .filter(Boolean)
-        .join(", ")}
       className={cn(
         "group relative flex min-h-32 flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[transform,background-color,border-color] outline-none select-none",
         "hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]",
@@ -49,6 +42,8 @@ export function ProductTile({ product }: { product: Product }) {
       )}
     >
       <div className="space-y-1">
+        {/* The name comes from the visible text (WCAG 2.5.3), prefixed with the action. */}
+        <span className="sr-only">{t("kiosk.products.add")} </span>
         <p className="text-xs text-muted-foreground">{t(ITEM_CATEGORY_LABELS[product.category])}</p>
         <p className="leading-snug font-medium text-balance">{product.name}</p>
       </div>

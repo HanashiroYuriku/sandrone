@@ -26,13 +26,10 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className={cn("gap-1.5", className)}
-          aria-label={t("language.change")}
-        >
+        <Button variant="ghost" size="sm" className={cn("gap-1.5", className)}>
           <LanguagesIcon aria-hidden />
+          {/* The visible code is part of the accessible name (WCAG 2.5.3, label in name). */}
+          <span className="sr-only">{t("language.change")}: </span>
           <span className="text-xs font-semibold uppercase">{locale}</span>
         </Button>
       </DropdownMenuTrigger>

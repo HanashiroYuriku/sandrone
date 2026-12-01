@@ -247,7 +247,7 @@ export const id: Messages = {
       list: "Produk",
       loading: "Memuat produk",
       all: "Semua",
-      add: "Tambah {name}",
+      add: "Tambah",
       soldOut: "Habis",
       allInCart: "Semua di keranjang",
       left: { other: "Sisa {count}" },

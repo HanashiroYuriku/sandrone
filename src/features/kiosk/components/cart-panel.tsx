@@ -14,7 +14,6 @@ import {
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { kioskQueries } from "@/features/kiosk/api";
 import { PendingOrders } from "@/features/kiosk/components/pending-orders";
@@ -102,8 +101,8 @@ export function CartPanel() {
             </dt>
             <dd className="numeric">{formatCurrency(totals.tax)}</dd>
           </div>
-          <Separator className="my-2" />
-          <div className="flex justify-between text-base font-semibold">
+          {/* A <dl> may only hold term/value groups, so the rule is a border, not a Separator. */}
+          <div className="mt-2 flex justify-between border-t pt-2 text-base font-semibold">
             <dt>{t("kiosk.cart.total")}</dt>
             <dd className="numeric">{formatCurrency(totals.total)}</dd>
           </div>

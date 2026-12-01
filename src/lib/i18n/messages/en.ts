@@ -255,7 +255,7 @@ export const en = {
       list: "Products",
       loading: "Loading products",
       all: "All",
-      add: "Add {name}",
+      add: "Add",
       soldOut: "Sold out",
       allInCart: "All in cart",
       left: { other: "{count} left" },

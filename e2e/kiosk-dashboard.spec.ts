@@ -94,6 +94,89 @@ test.describe("kiosk", () => {
   });
 });
 
+test.describe("kiosk offline", () => {
+  // Leaving the network logs failed resource loads; the app itself must not error.
+  test.use({ expectedConsoleErrors: [/ERR_INTERNET_DISCONNECTED/] });
+
+  test.beforeEach(async ({ app, page }) => {
+    await app.signIn("manager");
+    await app.goto("/kiosk");
+    await expect(products(page).first()).toBeVisible();
+  });
+
+  test("a sale without connection is saved and sent when the connection is back", async ({
+    app,
+    page,
+    context,
+  }) => {
+    await context.setOffline(true);
+    await products(page).first().click();
+    const total = rupiah(await cart(page).locator("dt:text-is('Total') + dd").innerText());
+    await cart(page)
+      .getByRole("button", { name: /^Charge/ })
+      .click();
+
+    const receipt = page.getByRole("dialog");
+    await expect(receipt.getByText(/^Saved offline/)).toBeVisible();
+    expect(rupiah(await receipt.getByText(/^Saved offline/).innerText())).toBe(total);
+    await receipt.getByRole("button", { name: "Done" }).click();
+    await expect(cart(page).getByRole("list", { name: "Order lines" })).toHaveCount(0);
+
+    await expect(page.getByText("1 order waiting to sync")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sync now" })).toBeDisabled();
+
+    await context.setOffline(false);
+    await expect(app.toast("1 offline order sent")).toBeVisible();
+    await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+  });
+
+  test("queued sales are kept in IndexedDB across reloads", async ({ page, context }) => {
+    await context.setOffline(true);
+    await products(page).first().click();
+    await cart(page)
+      .getByRole("button", { name: /^Charge/ })
+      .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await products(page).nth(1).click();
+    await cart(page)
+      .getByRole("button", { name: /^Charge/ })
+      .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("2 orders waiting to sync")).toBeVisible();
+
+    const storedOrders = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open("sandrone");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const read = open.result
+                .transaction("keyval")
+                .objectStore("keyval")
+                .get("sandrone-order-queue");
+              read.onsuccess = () => {
+                const value = read.result as string | undefined;
+                resolve(
+                  value
+                    ? (JSON.parse(value) as { state: { orders: unknown[] } }).state.orders.length
+                    : 0,
+                );
+              };
+              read.onerror = () => reject(read.error);
+            };
+          }),
+      );
+    expect(await storedOrders()).toBe(2);
+
+    // Back online, a reload reads the queue from IndexedDB and sends it.
+    await context.setOffline(false);
+    await page.reload();
+    await expect(products(page).first()).toBeVisible();
+    await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+    await expect.poll(storedOrders).toBe(0);
+  });
+});
 test.describe("dashboard", () => {
   test("KPIs, charts, periods and table views", async ({ app, page }) => {
     await app.signIn("manager");

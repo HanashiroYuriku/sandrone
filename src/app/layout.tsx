@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { siteConfig } from "@/config/site";
+import { LOCALE_INFO } from "@/lib/i18n/config";
 import { AppProviders } from "@/providers/app-providers";
 
 import "./globals.css";
@@ -39,7 +40,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // next-themes sets the class on <html> before hydration; the warning is expected.
     <html
-      lang={siteConfig.locale}
+      // The prerendered language; I18nProvider updates it to the user's choice.
+      lang={LOCALE_INFO[siteConfig.defaultLocale].intl}
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
       suppressHydrationWarning
     >

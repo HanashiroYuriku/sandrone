@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import type { Locale } from "@/lib/i18n/config";
 
 export type ThemePreference = "light" | "dark" | "system";
 
@@ -7,8 +8,12 @@ export interface SiteConfig {
   shortName: string;
   description: string;
   url: string;
-  /** BCP 47 tag used by Intl formatters and the <html lang> attribute. */
-  locale: string;
+  /**
+   * UI language when the browser asks for none of the supported ones, and for the
+   * prerendered HTML. Number and date formats follow the active language
+   * (see `LOCALE_INFO` in src/lib/i18n/config.ts).
+   */
+  defaultLocale: Locale;
   /** ISO 4217 code used by formatCurrency(). */
   currency: string;
   timeZone: string;
@@ -20,7 +25,7 @@ export const siteConfig: SiteConfig = {
   shortName: "Sandrone",
   description: "Enterprise frontend base for SaaS, ERP, Kiosk/POS and admin dashboards.",
   url: env.NEXT_PUBLIC_APP_URL,
-  locale: "id-ID",
+  defaultLocale: "id",
   currency: "IDR",
   timeZone: "Asia/Jakarta",
   defaultTheme: "system",

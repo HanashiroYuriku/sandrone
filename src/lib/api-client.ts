@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import { isMessageKey, translate } from "@/lib/i18n/translate";
 import type { ApiErrorBody, FieldErrors } from "@/types/api";
 
 /* -------------------------------------------------------------------------- */
@@ -65,11 +66,17 @@ export class ApiError extends Error {
   }
 }
 
-/** A user-facing message for any thrown value. */
-export function getErrorMessage(error: unknown, fallback = "Something went wrong."): string {
-  if (error instanceof Error && error.message) return error.message;
-  if (typeof error === "string" && error) return error;
-  return fallback;
+/**
+ * A user-facing message for any thrown value, in the active language. The client's own
+ * errors (network, timeout, bad response) carry message keys; server messages are shown as
+ * the server wrote them (send `Accept-Language` handling on the backend to localize them).
+ */
+export function getErrorMessage(error: unknown, fallback?: string): string {
+  let message: string | undefined;
+  if (error instanceof Error && error.message) message = error.message;
+  else if (typeof error === "string" && error) message = error;
+  if (!message) return fallback ?? translate("errors.unknown");
+  return isMessageKey(message) ? translate(message) : message;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -370,9 +377,7 @@ export function createApiClient(initialConfig: ApiClientConfig): ApiClient {
         new ApiError({
           status: 0,
           code: timedOut ? API_ERROR_CODES.TIMEOUT : API_ERROR_CODES.NETWORK_ERROR,
-          message: timedOut
-            ? "The server took too long to respond."
-            : "Unable to reach the server. Check your connection.",
+          message: timedOut ? "errors.timeout" : "errors.network",
           cause: error,
         }),
         request,
@@ -419,7 +424,7 @@ export function createApiClient(initialConfig: ApiClientConfig): ApiClient {
         new ApiError({
           status: response.status,
           code: API_ERROR_CODES.INVALID_RESPONSE,
-          message: "The server returned an unexpected response.",
+          message: "errors.invalidResponse",
           details: body,
           cause: error,
         }),

@@ -8,6 +8,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteConfig } from "@/config/site";
+import { I18nProvider } from "@/lib/i18n/react";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 
@@ -26,7 +27,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <NuqsAdapter>
         <QueryProvider>
           <TooltipProvider delayDuration={300}>
-            {children}
+            <I18nProvider>{children}</I18nProvider>
             <Toaster position="top-right" richColors closeButton />
           </TooltipProvider>
         </QueryProvider>

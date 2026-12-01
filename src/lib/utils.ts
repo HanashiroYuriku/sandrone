@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site";
+import { getIntlLocale } from "@/lib/i18n/store";
 
 /**
  * Class merging (clsx-style conditionals + Tailwind conflict resolution).
@@ -28,7 +29,7 @@ export function formatCurrency(
   amount: number,
   options: Intl.NumberFormatOptions & { currency?: string; locale?: string } = {},
 ): string {
-  const { currency = siteConfig.currency, locale = siteConfig.locale, ...rest } = options;
+  const { currency = siteConfig.currency, locale = getIntlLocale(), ...rest } = options;
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
@@ -43,12 +44,12 @@ export function formatNumber(
   value: number,
   options: Intl.NumberFormatOptions & { locale?: string } = {},
 ): string {
-  const { locale = siteConfig.locale, ...rest } = options;
+  const { locale = getIntlLocale(), ...rest } = options;
   return new Intl.NumberFormat(locale, rest).format(value);
 }
 
 /** Compact form for KPI tiles: 1.250.000 → "1,3 jt" (id-ID). */
-export function formatCompactNumber(value: number, locale: string = siteConfig.locale): string {
+export function formatCompactNumber(value: number, locale: string = getIntlLocale()): string {
   return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(
     value,
   );
@@ -60,7 +61,7 @@ export function formatDate(
 ): string {
   const date = toDate(value);
   if (!date) return "—";
-  const { locale = siteConfig.locale, ...rest } = options;
+  const { locale = getIntlLocale(), ...rest } = options;
   return new Intl.DateTimeFormat(locale, { timeZone: siteConfig.timeZone, ...rest }).format(date);
 }
 

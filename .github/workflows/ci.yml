@@ -52,3 +52,49 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the standalone (Node.js) image
+        run: docker build -f deploy/docker/Dockerfile -t sandrone:standalone .
+
+      - name: Build the static (nginx) image
+        run: docker build -f deploy/docker/Dockerfile.static -t sandrone:static .
+
+      - name: Smoke test both images
+        run: |
+          docker run -d --name standalone -p 3000:3000 sandrone:standalone
+          docker run -d --name static -p 8080:8080 sandrone:static
+
+          wait_for() {
+            for _ in $(seq 1 30); do
+              curl -fsS -o /dev/null "$1" && return 0
+              sleep 1
+            done
+            echo "Timed out waiting for $1" >&2
+            return 1
+          }
+
+          for url in http://localhost:3000/login http://localhost:8080/login/; do
+            wait_for "$url"
+            curl -fsS "$url" | grep -q "Sandrone"
+          done
+
+          # nginx: /items redirects to /items/, unknown pages answer 404 with the app's page.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/items)" = "301"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope/)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/nope)" = "404"
+
+          # The Node.js image runs as a non-root user.
+          test "$(docker exec standalone id -u)" != "0"
+
+      - name: Container logs
+        if: ${{ failure() }}
+        run: |
+          docker logs standalone || true
+          docker logs static || true

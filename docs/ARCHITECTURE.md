@@ -150,6 +150,40 @@ non-ASCII text, and prefixes cells that start with `= + - @` to stop formula inj
 It runs in the browser, so it works with a static export. Excel files need a library (for
 example `exceljs`); `DataTableExportButton` already accepts an `"xlsx"` format slot.
 
+### 18. Detail and form state in the URL
+
+The item sheet opens from `?item=new` or `?item=<id>` (`useItemSheet`), not from a nested
+route, so it works in a static export, survives a reload, can be linked to, and closes
+with the back button (`history: "push"`). The table stays mounted underneath.
+
+### 19. Form input and output types
+
+When a form field holds a different type than the API needs (an empty number input is
+`null`), the schema accepts the input shape and outputs the API shape
+(`z.union([z.number(), z.null()]).pipe(z.number(...))`). The form is typed
+`useForm<z.input<…>, unknown, z.output<…>>`, so `handleSubmit` receives values ready to send.
+
+### 20. Optimistic updates where waiting hurts
+
+Checkout clears the cart and lowers the tiles' stock before the server answers, so the
+cashier can serve the next customer at once (`useCheckout`). `onMutate` snapshots the
+cart and the products cache, `onError` restores both (merging any lines added meanwhile),
+and `onSettled` refetches. Ordinary CRUD is not optimistic: it waits for the server and
+then invalidates, which is simpler and always correct.
+
+### 21. One pricing function
+
+`computeTotals` in `src/features/kiosk/pricing.ts` is used by the cart and by the mock
+server, so the amount shown is the amount charged. A real backend prices the order itself
+(the client sends item ids and quantities, never prices); keep the client copy in step.
+
+### 22. The mock database lives in memory
+
+Mock data (`mockItems`, the seeded order history) is module state in the browser tab.
+Client-side navigation keeps it, so a kiosk sale or a new item shows up on other pages; a
+full reload restores the seed. Seeds use `createRandom` with a fixed seed, and the order
+history is generated relative to today, so the dashboard always has recent data.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -173,6 +207,8 @@ example `exceljs`); `DataTableExportButton` already accepts an `"xlsx"` format s
   - Don't overwrite `src/components/ui/sonner.tsx`; the generated version uses old icon names.
   - It has downgraded `recharts` in `package.json` before. Review the `package.json` diff after every `shadcn add`.
 - **`src/components/ui/checkbox.tsx` was edited** to show a minus icon when indeterminate (select-all with some rows selected). Re-apply after a `shadcn add checkbox --overwrite`.
+- **`crypto.randomUUID()` only exists in secure contexts** (HTTPS and `localhost`). A static export opened over plain HTTP on a LAN address would crash on it; the mocks build ids from `Date.now()` instead.
+- **Recharts inside a card**: give `ChartContainer` an explicit height class (`aspect-auto h-72`) that includes the axis labels, or the card grows a nested scrollbar. Set `isAnimationActive={false}` for data that refetches often.
 - **cmdk owns `aria-selected`** on `CommandItem` (it marks the highlighted item). Multi-select lists such as the faceted filter show their checked state with an icon and screen-reader text instead.
 - **React Compiler lint rules** (`eslint-plugin-react-hooks` 7): `useReactTable` triggers `react-hooks/incompatible-library` (disabled on that line in `use-data-table.ts`), and returning a function with properties attached by `Object.assign` trips `react-hooks/refs`. Return a plain object instead, as `useDebouncedCallback` does.
 - **`src/hooks/use-mobile.ts` was rewritten** on `useSyncExternalStore` (via `useMediaQuery`). If the

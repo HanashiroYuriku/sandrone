@@ -10,7 +10,7 @@ finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 | 2. Core library & UI kit       | Done   |
 | 3. Layout shells & RBAC guards | Done   |
 | 4. DataTable engine & forms    | Done   |
-| 5. Reference features          | Next   |
+| 5. Reference features          | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -62,15 +62,20 @@ finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Login and forgot-password forms moved to the field wrappers and `applyServerErrors`. `/dashboard` uses `PageHeader` and `EmptyState`. The `Checkbox` primitive shows a minus sign when indeterminate.
 - **Verified** in a browser against `export` and `server` builds: URL sync, debounce, filters, reload, reset, sort, page size, column visibility, selection, both CSV exports, out-of-range page, empty results, form errors; phase 3 flows re-run without regressions.
 
-## Phase 5 — Reference features (next)
+## Phase 5 — Reference features (done)
 
-- **Mock handlers** for item create/update/delete, dashboard metrics and kiosk products, registered in `src/mocks/index.ts`. Protect them with `requireMockPermission()` from the auth mock.
-- **`/dashboard`**: KPI stat cards + responsive Recharts area/bar charts (shadcn Charts pattern).
-- **`/items`** (`src/features/items/`, list done in phase 4): Sheet/Dialog create-edit form on the form wrappers, row actions menu, `ConfirmDialog` delete (single and bulk) with Sonner feedback, cache invalidation through `itemKeys`.
-- **`/kiosk`** (`src/features/kiosk/`): touch-friendly product grid, Zustand cart (add, increment, decrement, clear), responsive order summary, optimistic checkout.
-- **README**: how to add a feature module and how to connect a real backend.
+- **`/items`** (`src/features/items/`): create and edit in a side sheet whose state lives in `?item=new` / `?item=<id>` (deep-linkable, closes with Back); per-row actions menu and bulk delete, both behind `ConfirmDialog`; actions shown per permission (`items.create`, `items.update`, `items.delete`); query-key factory with targeted invalidation; duplicate SKUs rejected by the server and shown on the SKU field.
+- **`/kiosk`** (`src/features/kiosk/`): touch product grid with category tabs (`?category=`), stock hints, Zustand cart in sessionStorage, totals with 11% tax computed by the same function as the mock server, payment method, optimistic checkout (cart and stock update at once; rolled back with a toast if the server refuses), receipt dialog.
+- **`/dashboard`** (`src/features/dashboard/`): period filter (`?range=7d|30d|90d`), four KPI tiles with change versus the previous period, daily revenue area chart and ranked category bars, each with a table view (`ChartCard`). Kiosk sales appear on the dashboard straight away.
+- **Mock backend**: item CRUD and bulk delete, kiosk products, orders (about 200 days of seeded history relative to today), dashboard summary; every endpoint checks permissions with `requireMockPermission`. Helpers in `src/mocks/utils.ts` (`createRandom`, `mockValidationError`, `mockZodError`).
+- **README**: adding a feature module, connecting a real backend, charts.
+- **Verified** in a browser against `export` and `server` builds: create (client and server validation), edit, deep link, delete, bulk delete, cashier permissions, kiosk cart and totals, checkout and its rollback, dashboard ranges, table views and kiosk sales reaching the dashboard; phases 3 and 4 re-run without regressions.
 
 ## Later (not scheduled)
+
+- Excel (.xlsx) export through a library such as `exceljs` (the export button already has the slot).
+- Offline queue for kiosk sales (the online indicator exists; orders would wait in IndexedDB).
+- i18n: UI strings are English, formats are `id-ID`.
 
 - Vitest suite for `api-client` and `permissions`, and a Playwright suite for the auth/RBAC flows verified in phase 3.
 - `deploy/docker/Dockerfile` for the `standalone` build.

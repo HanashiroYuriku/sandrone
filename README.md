@@ -9,7 +9,7 @@ Sandrone is a frontend base template built on Next.js (App Router) and TypeScrip
 
 Every part of the template is plain, editable code owned by the developer: no forced SDK, no black-box abstractions.
 
-> **Status:** in development, phase 4 of 5 complete. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** all five build phases complete. See [docs/ROADMAP.md](docs/ROADMAP.md) for what was built and what may come later.
 
 ## Technical Specifications
 
@@ -35,6 +35,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 7. **Query Conventions:** Toast feedback through typed React Query `meta`, and no retries for client errors (4xx) or mutations.
 8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and CSV export.
 9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
+10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart and optimistic checkout, all running on the in-browser mock API so you can try every flow before a backend exists.
 
 ## Project Structure
 
@@ -61,15 +62,16 @@ sandrone/
 │   │   ├── form/            # React Hook Form field wrappers, FormRootError, SubmitButton
 │   │   ├── layout/          # Dashboard/kiosk shells, sidebar, topbar, command palette
 │   │   ├── guards/          # AuthGuard, GuestGuard, PermissionGuard, AccessDenied
-│   │   └── shared/          # ConfirmDialog, EmptyState, ErrorState, PageHeader, StatCard
+│   │   └── shared/          # ChartCard, ConfirmDialog, EmptyState, ErrorState, PageHeader, StatCard
 │   ├── config/              # env.ts (Zod-validated env), site.ts, navigation.ts (menu + access rules)
 │   ├── features/
 │   │   ├── auth/            # Session store, login/logout hooks, API, schemas, forms, mock handlers
-│   │   ├── items/           # Reference module: list (done); create/edit/delete in phase 5
-│   │   └── kiosk/           # [Phase 5] Reference kiosk/POS module
+│   │   ├── dashboard/       # KPI tiles, revenue and category charts, period filter
+│   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, CSV export
+│   │   └── kiosk/           # Touch product grid, cart (Zustand), optimistic checkout, receipt
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
 │   ├── lib/                 # api-client, permissions, query-client, list-query, form, export, schemas, utils
-│   ├── mocks/               # In-browser mock backend used when NEXT_PUBLIC_ENABLE_MOCK_API=true
+│   ├── mocks/               # In-browser mock backend (NEXT_PUBLIC_ENABLE_MOCK_API=true) and its helpers
 │   ├── providers/           # AppProviders: theme, nuqs, React Query, tooltips, toaster, API setup
 │   └── types/               # Shared API contracts: PaginatedResponse<T>, ListParams, ...
 ├── .env.example             # Environment variables template
@@ -129,7 +131,7 @@ Open `http://localhost:3000`. With the mock API on (the default), sign in with o
 | Yuriku           | `manager@seleniasync.com` | manager | Dashboard, Items, Kiosk       |
 | Riku             | `cashier@seleniasync.com` | cashier | Items (read-only), Kiosk      |
 
-Set `NEXT_PUBLIC_ENABLE_MOCK_API=false` to sign in against your real backend instead.
+The mock data (128 items and about 200 days of sales) lives in the browser tab's memory: create, edit, delete and kiosk sales show up across pages, and a full page reload brings back the original data. Set `NEXT_PUBLIC_ENABLE_MOCK_API=false` to use your real backend instead (see [Connecting a Real Backend](#connecting-a-real-backend)).
 
 ## Build Modes
 
@@ -293,12 +295,48 @@ const onSubmit = (values: ItemFormValues) =>
 
 Destructive actions go through `ConfirmDialog`: pass `onConfirm={() => remove.mutateAsync(id)}` and it stays open with a spinner until the request settles.
 
+### Charts
+
+Charts use the shadcn `ChartContainer` around Recharts, colored with the `--chart-1` … `--chart-5` tokens. Wrap each chart in `ChartCard`, which adds a "Chart / Table" switch: every chart has a table twin, so values never depend on hovering. See `src/features/dashboard/components/` for an area chart and a ranked bar chart.
+
 ### Density and Touch Modes
 
 ```tsx
 <section data-density="compact">{/* tables inside become denser */}</section>
 <main data-touch>{/* larger hit targets for kiosk screens */}</main>
 ```
+
+## Adding a Feature Module
+
+Every feature follows the same layout. Copy `src/features/items/` as a starting point:
+
+| File               | Holds                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `schemas.ts`       | Zod schemas for responses and forms; every type is inferred from them                                  |
+| `api.ts`           | Endpoint functions (`itemsApi`), the query-key factory (`itemKeys`) and `queryOptions` (`itemQueries`) |
+| `hooks.ts`         | Mutations with toast `meta` and cache invalidation                                                     |
+| `components/`      | The feature's UI                                                                                       |
+| `mock-handlers.ts` | Mock endpoints, registered in `src/mocks/index.ts`                                                     |
+
+Then wire it into the app:
+
+1. Add a page under the right route group, e.g. `src/app/(dashboard)/orders/page.tsx`, wrapped in `<PermissionGuard permission="orders.read" fallback={<AccessDenied />}>`. Wrap components that read URL params (tables, sheets, filters) in `<Suspense>`.
+2. Add the menu entry, with an `access` rule, to `src/config/navigation.ts`. The sidebar, breadcrumbs, command palette and post-login redirect use it.
+3. Grant the new permissions (`orders.read`, `orders.create`, …) to roles on your backend, and to the demo users in `src/features/auth/mock-handlers.ts`.
+
+Features may import each other's `api.ts`, `schemas.ts` and query keys (the kiosk invalidates `itemKeys` after a sale); `src/lib/` never imports from `src/features/`.
+
+## Connecting a Real Backend
+
+1. **Point the client at it:** set `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_ENABLE_MOCK_API=false`.
+2. **Pick the auth mode:** `NEXT_PUBLIC_AUTH_MODE=cookie` if the backend sets httpOnly session cookies (recommended; allow the frontend origin with credentials in its CORS settings), or `bearer` for tokens in the `Authorization` header.
+3. **Match the auth endpoints and payloads** in `src/features/auth/api.ts` and `schemas.ts` (`/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout`). The user must carry `roles` and `permissions` (`resource.action` strings).
+4. **Match the list convention** in `src/lib/list-query.ts` (page, page size, search, sort and filter params) and the response envelopes in `src/lib/schemas.ts` (`{ data, meta: { page, pageSize, total, pageCount } }`).
+5. **Match the error shape:** the client reads `message`, `code` and `errors` (`{ field: ["message"] }` or `[{ field, message }]`) from error bodies; adjust `normalizeErrorBody` in `src/lib/api-client.ts` if yours differs.
+6. **Multi-tenant:** set `NEXT_PUBLIC_MULTI_TENANT=true`; every request then sends `X-Tenant-ID` with the tenant chosen in the switcher.
+7. **Enforce access on the server.** The guards only shape the UI; every endpoint must check the caller's permissions itself, as the mock handlers do with `requireMockPermission`.
+
+Each feature's endpoints live in its `api.ts`, and responses are validated by its Zod schemas, so a mismatch shows up as a clear `INVALID_RESPONSE` error instead of a broken screen.
 
 ## Development Protocol
 

@@ -195,7 +195,13 @@ describe("errors", () => {
   it("getErrorMessage falls back for unknown values", () => {
     expect(getErrorMessage(new Error("Boom"))).toBe("Boom");
     expect(getErrorMessage("plain")).toBe("plain");
-    expect(getErrorMessage(42)).toBe("Something went wrong.");
+    // The default language in tests (no browser) is siteConfig.defaultLocale, "id".
+    expect(getErrorMessage(42)).toBe("Terjadi kesalahan.");
+    expect(getErrorMessage(42, "Custom")).toBe("Custom");
+    // The client's own errors carry message keys and are shown translated.
+    expect(getErrorMessage(new Error("errors.network"))).toBe(
+      "Tidak dapat menghubungi server. Periksa koneksi Anda.",
+    );
   });
 });
 

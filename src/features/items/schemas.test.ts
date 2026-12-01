@@ -16,13 +16,16 @@ describe("itemFormSchema", () => {
     expect(itemFormSchema.parse(valid)).toMatchObject({ sku: "BEV-01042", price: 18_000 });
   });
 
-  it("reports an empty number input (null) with the field's own message", () => {
+  it("reports an empty number input (null) with the field's own message key", () => {
     const result = itemFormSchema.safeParse({ ...valid, price: null, stock: null });
     expect(result.success).toBe(false);
     const messages = Object.fromEntries(
       (result.error?.issues ?? []).map((issue) => [issue.path.join("."), issue.message]),
     );
-    expect(messages).toEqual({ price: "Enter a price.", stock: "Enter the stock, or 0." });
+    expect(messages).toEqual({
+      price: "validation.priceRequired",
+      stock: "validation.stockRequired",
+    });
   });
 
   it("rejects negative prices, fractional stock and bad SKUs", () => {

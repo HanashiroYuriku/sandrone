@@ -11,7 +11,7 @@ export function formatCompactCurrency(value: number): string {
  */
 export function formatDay(
   day: string,
-  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
+  options: Intl.DateTimeFormatOptions & { locale?: string } = { day: "numeric", month: "short" },
 ): string {
   return formatDate(`${day}T12:00:00`, options);
 }

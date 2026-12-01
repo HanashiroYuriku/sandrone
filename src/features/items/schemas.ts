@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { paginatedSchema } from "@/lib/schemas";
+import { dataSchema, paginatedSchema } from "@/lib/schemas";
 
 export const ITEM_STATUSES = ["active", "draft", "archived"] as const;
 export const ITEM_CATEGORIES = ["food", "beverage", "merchandise", "service"] as const;
@@ -38,8 +38,47 @@ export const itemSchema = z.object({
 });
 
 export const itemListResponseSchema = paginatedSchema(itemSchema);
+export const itemResponseSchema = dataSchema(itemSchema);
 
 export type Item = z.infer<typeof itemSchema>;
+
+/** Accepts `null` (an empty number input) and reports it with `message`. */
+function requiredNumber(message: string) {
+  return z.union([z.number(), z.null()]).pipe(z.number({ error: message }));
+}
+
+/**
+ * Create/edit form values, also the request body of POST and PATCH /items. The backend
+ * validates the same rules again; its field errors map back onto these fields.
+ */
+export const itemFormSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1, "Enter a SKU.")
+    .max(24, "Keep the SKU under 24 characters.")
+    .regex(/^[A-Z0-9-]+$/, "Use capital letters, numbers and dashes only."),
+  name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(80),
+  category: itemCategorySchema,
+  status: itemStatusSchema,
+  price: requiredNumber("Enter a price.").pipe(
+    z
+      .number()
+      .nonnegative("The price can't be negative.")
+      .max(1_000_000_000, "That price is too high."),
+  ),
+  stock: requiredNumber("Enter the stock, or 0.").pipe(
+    z.number().int("Stock is a whole number.").min(0, "Stock can't be negative."),
+  ),
+});
+
+/** What the form holds: number inputs are `null` while empty. */
+export type ItemFormInput = z.input<typeof itemFormSchema>;
+/** What the form submits and the API receives. */
+export type ItemFormValues = z.output<typeof itemFormSchema>;
+
+export const bulkDeleteSchema = z.object({ ids: z.array(z.string().min(1)).min(1) });
 
 /** Filter fields the list endpoint accepts; also the faceted filter column ids. */
 export const ITEM_FILTER_KEYS = ["status", "category"] as const;

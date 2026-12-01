@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { DownloadIcon, PackageIcon } from "lucide-react";
+import { DownloadIcon, PackageIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/data-table/data-table";
@@ -10,9 +10,13 @@ import { DataTableExportButton } from "@/components/data-table/data-table-export
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { useDataTableState } from "@/components/data-table/use-data-table-state";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
+import { useCan } from "@/features/auth/hooks";
 import { ITEM_EXPORT_LIMIT, itemQueries, itemsApi } from "@/features/items/api";
+import { NewItemButton } from "@/features/items/components/new-item-button";
+import { useDeleteItems } from "@/features/items/hooks";
 import { itemColumns, itemExportColumns } from "@/features/items/components/item-columns";
 import { ITEM_FILTER_KEYS, type Item } from "@/features/items/schemas";
 import { datedFilename, exportCsv } from "@/lib/export";
@@ -37,6 +41,8 @@ export function ItemsTable() {
     getRowId: (item) => item.id,
     enableRowSelection: true,
   });
+  const canDelete = useCan({ permission: "items.delete" });
+  const removeMany = useDeleteItems();
 
   /** Exports every row matching the current search and filters, not just this page. */
   async function exportMatching() {
@@ -73,27 +79,47 @@ export function ItemsTable() {
             icon={PackageIcon}
             title="No items yet"
             description="Items you add to the catalog are listed here."
+            action={<NewItemButton />}
           />
         )
       }
       actionBar={
         <DataTableActionBar table={table}>
           {(rows) => (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                exportCsv(
-                  datedFilename("items-selected"),
-                  rows.map((row) => row.original),
-                  itemExportColumns,
-                );
-                toast.success(`Exported ${formatNumber(rows.length)} items`);
-              }}
-            >
-              <DownloadIcon aria-hidden />
-              Export selected
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  exportCsv(
+                    datedFilename("items-selected"),
+                    rows.map((row) => row.original),
+                    itemExportColumns,
+                  );
+                  toast.success(`Exported ${formatNumber(rows.length)} items`);
+                }}
+              >
+                <DownloadIcon aria-hidden />
+                Export
+              </Button>
+              {canDelete ? (
+                <ConfirmDialog
+                  title={`Delete ${formatNumber(rows.length)} items?`}
+                  description="They are removed from the catalog and the kiosk. This can't be undone."
+                  confirmLabel="Delete"
+                  destructive
+                  onConfirm={async () => {
+                    await removeMany.mutateAsync(rows.map((row) => row.original.id));
+                    table.resetRowSelection();
+                  }}
+                >
+                  <Button variant="destructive" size="sm">
+                    <Trash2Icon aria-hidden />
+                    Delete
+                  </Button>
+                </ConfirmDialog>
+              ) : null}
+            </>
           )}
         </DataTableActionBar>
       }

@@ -6,6 +6,7 @@ import { ArchiveIcon, CircleCheckIcon, CircleDashedIcon, type LucideIcon } from 
 import { getSelectColumn } from "@/components/data-table/columns";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
+import { ItemRowActions } from "@/features/items/components/item-row-actions";
 import {
   ITEM_CATEGORIES,
   ITEM_CATEGORY_LABELS,
@@ -105,6 +106,14 @@ export const itemColumns: ColumnDef<Item>[] = [
       </time>
     ),
     meta: { label: "Updated" },
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    cell: ({ row }) => <ItemRowActions item={row.original} />,
+    enableSorting: false,
+    enableHiding: false,
+    meta: { className: "w-12 text-right" },
   },
 ];
 

@@ -1,31 +1,24 @@
 import { requireMockPermission } from "@/features/auth/mock-handlers";
 import { ITEM_EXPORT_LIMIT } from "@/features/items/api";
 import {
+  bulkDeleteSchema,
   ITEM_CATEGORIES,
   ITEM_FILTER_KEYS,
   ITEM_SORT_FIELDS,
+  itemFormSchema,
   type Item,
   type ItemCategory,
+  type ItemFormValues,
   type ItemStatus,
 } from "@/features/items/schemas";
 import { parseListQuery } from "@/lib/list-query";
-import { mockJson, type MockHandler } from "@/mocks/mock-fetch";
+import { mockError, mockJson, mockNoContent, type MockHandler } from "@/mocks/mock-fetch";
+import { createRandom, mockValidationError, mockZodError } from "@/mocks/utils";
 import type { PaginatedResponse } from "@/types/api";
 
 /* -------------------------------------------------------------------------- */
 /* Seed data: generated from a fixed seed, so every visitor sees the same list */
 /* -------------------------------------------------------------------------- */
-
-function createRandom(seed: number) {
-  // mulberry32: tiny, fast and good enough for demo data.
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const CATALOG: Record<ItemCategory, { names: string[]; price: [number, number] }> = {
   food: {
@@ -71,6 +64,13 @@ function seedItems(): Item[] {
   const random = createRandom(20_261_130);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T;
   const items: Item[] = [];
+  const used = new Map<string, number>();
+  // Two random picks can collide; number the repeats so every demo item is distinct.
+  const uniqueName = (name: string) => {
+    const count = (used.get(name) ?? 0) + 1;
+    used.set(name, count);
+    return count === 1 ? name : `${name} ${count}`;
+  };
 
   for (let index = 0; index < SEED_COUNT; index += 1) {
     const category = pick(ITEM_CATEGORIES);
@@ -84,7 +84,7 @@ function seedItems(): Item[] {
     items.push({
       id: `item-${String(index + 1).padStart(4, "0")}`,
       sku: `${category.slice(0, 3).toUpperCase()}-${String(1000 + index * 7).padStart(5, "0")}`,
-      name: `${pick(names)} ${pick(VARIANTS)}`,
+      name: uniqueName(`${pick(names)} ${pick(VARIANTS)}`),
       category,
       status,
       // Round to Rp 500, like real menu prices.
@@ -97,7 +97,7 @@ function seedItems(): Item[] {
   return items;
 }
 
-/** The mock "database". Phase 5's create/edit/delete handlers change it in place. */
+/** The mock "database", changed in place by the handlers below and by kiosk checkout. It resets on a full page reload. */
 export const mockItems: Item[] = seedItems();
 
 /* -------------------------------------------------------------------------- */
@@ -166,4 +166,93 @@ export const itemMockHandlers: MockHandler[] = [
       return mockJson(body);
     },
   },
+  {
+    method: "GET",
+    path: "/items/:id",
+    handle: ({ request, params }) => {
+      const auth = requireMockPermission(request, "items.read");
+      if (auth instanceof Response) return auth;
+      const item = mockItems.find((candidate) => candidate.id === params.id);
+      return item ? mockJson({ data: item }) : notFound();
+    },
+  },
+  {
+    method: "POST",
+    path: "/items",
+    handle: async ({ request, body }) => {
+      const auth = requireMockPermission(request, "items.create");
+      if (auth instanceof Response) return auth;
+      const parsed = itemFormSchema.safeParse(await body());
+      if (!parsed.success) return mockZodError(parsed.error);
+      const conflict = skuConflict(parsed.data);
+      if (conflict) return conflict;
+
+      const now = new Date().toISOString();
+      const item: Item = {
+        // Not crypto.randomUUID(): it only exists on HTTPS and localhost.
+        id: `item-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        ...parsed.data,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mockItems.unshift(item);
+      return mockJson({ data: item }, 201);
+    },
+  },
+  {
+    method: "PATCH",
+    path: "/items/:id",
+    handle: async ({ request, params, body }) => {
+      const auth = requireMockPermission(request, "items.update");
+      if (auth instanceof Response) return auth;
+      const index = mockItems.findIndex((candidate) => candidate.id === params.id);
+      const current = mockItems[index];
+      if (!current) return notFound();
+      const parsed = itemFormSchema.safeParse(await body());
+      if (!parsed.success) return mockZodError(parsed.error);
+      const conflict = skuConflict(parsed.data, current.id);
+      if (conflict) return conflict;
+
+      const item: Item = { ...current, ...parsed.data, updatedAt: new Date().toISOString() };
+      mockItems[index] = item;
+      return mockJson({ data: item });
+    },
+  },
+  {
+    method: "DELETE",
+    path: "/items/:id",
+    handle: ({ request, params }) => {
+      const auth = requireMockPermission(request, "items.delete");
+      if (auth instanceof Response) return auth;
+      const index = mockItems.findIndex((candidate) => candidate.id === params.id);
+      if (index === -1) return notFound();
+      mockItems.splice(index, 1);
+      return mockNoContent();
+    },
+  },
+  {
+    method: "POST",
+    path: "/items/bulk-delete",
+    handle: async ({ request, body }) => {
+      const auth = requireMockPermission(request, "items.delete");
+      if (auth instanceof Response) return auth;
+      const parsed = bulkDeleteSchema.safeParse(await body());
+      if (!parsed.success) return mockZodError(parsed.error);
+      const ids = new Set(parsed.data.ids);
+      for (let index = mockItems.length - 1; index >= 0; index -= 1) {
+        if (ids.has(mockItems[index]?.id ?? "")) mockItems.splice(index, 1);
+      }
+      return mockNoContent();
+    },
+  },
 ];
+
+function notFound(): Response {
+  return mockError(404, "This item no longer exists.", { code: "NOT_FOUND" });
+}
+
+/** SKUs are unique: the kind of rule only the server can check, shown on the SKU field. */
+function skuConflict(values: ItemFormValues, ownId?: string): Response | undefined {
+  const taken = mockItems.some((item) => item.sku === values.sku && item.id !== ownId);
+  return taken ? mockValidationError({ sku: ["Another item already uses this SKU."] }) : undefined;
+}

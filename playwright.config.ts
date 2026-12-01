@@ -33,7 +33,7 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
   // Each test drives a full app in a browser; too many at once starve the CPU and time out.
-  workers: isCI ? 2 : "50%",
+  workers: isCI ? 2 : "25%",
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   timeout: 30_000,
   expect: { timeout: 8_000 },

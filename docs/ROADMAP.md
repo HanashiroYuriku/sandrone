@@ -15,6 +15,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 7. Excel & PDF export          | Done   |
 | 8. Docker images               | Done   |
 | 9. Dependency hygiene          | Done   |
+| 10. Offline kiosk sales        | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -105,8 +106,17 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **CI**: `npm audit --omit=dev --audit-level=high` fails the build on serious advisories in shipped code.
 - **Dependabot** (`.github/dependabot.yml`): weekly npm updates grouped into one minor/patch PR, held-back majors ignored, monthly GitHub Actions updates; CI runs on every PR.
 
+## 10. Offline kiosk sales (done)
+
+- **Checkout without a connection**: when the browser is offline, or the server can't be reached (network error, timeout, 5xx, 429), the sale goes to a queue instead of failing; the cart stays cleared and the receipt says "Saved offline". Refusals (sold out, removed item) still roll back as before.
+- **Queue** (`src/features/kiosk/offline-queue.ts`): Zustand persisted to IndexedDB through `src/lib/idb-storage.ts` (zero dependencies, memory fallback). Survives reloads and closed browsers.
+- **Sync** (`useOrderQueueSync`): once the queue has loaded, when the browser comes back online and every 30 seconds while orders wait; oldest first, stopping at the first connection error; refused orders are marked with the server's reason.
+- **Idempotency**: every sale carries an `Idempotency-Key`; the mock server returns the original order for a repeated key, so retries, the queue and a second kiosk tab never charge twice. `placedAt` records when the sale happened, so the dashboard counts it on the right day.
+- **UI**: a status bar above the cart ("2 orders waiting to sync", "Sync now", refused orders with their reason and a Discard action).
+- **Mock backend**: `createMockFetch` fails like the network when `navigator.onLine` is false, so the offline flow can be tried with the browser's offline switch.
+- **Tests**: unit tests for the queue rules, the storage fallback and `createId`; end-to-end tests that sell offline, check IndexedDB, reconnect and reload.
+
 ## Later (not scheduled)
 
 - Dashboard report export (KPIs and both charts' data as an Excel workbook or a PDF report), on top of `exportRows`.
-- Offline queue for kiosk sales (the online indicator exists; orders would wait in IndexedDB).
 - i18n: UI strings are English, formats are `id-ID`.

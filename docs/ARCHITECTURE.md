@@ -212,6 +212,21 @@ and images are built per environment; promoting one image across environments wo
 runtime configuration (for example a `/config.json` fetched at startup), which the template
 leaves out to keep static exports simple.
 
+### 25. Offline sales: queue, idempotency, explicit network mode
+
+A kiosk must keep selling when the connection drops, so checkout decides itself what
+"offline" means instead of letting React Query pause the mutation (`networkMode: "always"`):
+no connection or a retryable failure (status 0, 408, 429, 5xx) queues the sale; any other
+error is a refusal and rolls back. Queued sales persist in IndexedDB (localStorage is
+synchronous, small and easier to lose) and are replayed in order with their original
+`Idempotency-Key`, which is what makes "send again until it works" safe. The backend has to
+honour that key; without it, a timeout that actually succeeded would create a duplicate
+order on replay.
+
+Stock shown on the tiles stays optimistically reduced for queued sales until they are sent.
+The client can't know whether a queued sale will be accepted, so the server's answer on sync
+(sent, or refused with a reason) is the source of truth.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -241,6 +256,9 @@ leaves out to keep static exports simple.
 - **End-to-end tests on a laptop**: too many parallel browsers starve the CPU and tests time out at random. Local runs use 25% of the cores; CI uses 2 workers and 2 retries.
 - **Standalone servers listen on `localhost` by default.** In a container set `HOSTNAME=0.0.0.0` (the Dockerfile does), or the port is unreachable from outside.
 - **nginx and trailing slashes**: keep `absolute_redirect off`, or the `/items` → `/items/` redirect points at the container's internal port.
+- **Stop `npm run dev` before installing or updating packages.** A dev server that runs (or caches) while `node_modules` changes can keep a stale "can't resolve" result, e.g. `Can't resolve 'shadcn/tailwind.css'`. Stop it, delete `.next/`, start it again, then hard-refresh the browser tab: errors printed as `[browser]` right after a restart are the old tab replaying what it showed before.
+- **React Query pauses work while offline** (`networkMode: "online"`, the default): queries and mutations wait instead of failing. That is right for reads; for an action that must complete offline, set `networkMode: "always"` and handle the offline case, as `useCheckout` does.
+- **The mock API can't tell it's offline by itself**: it runs in the page, so `createMockFetch` checks `navigator.onLine` to fail like a real request would.
 - **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
 - **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
 - **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.

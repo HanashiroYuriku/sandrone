@@ -4,7 +4,7 @@ Sandrone is a frontend base template built on Next.js (App Router) and TypeScrip
 
 - **Multi-tenant SaaS**: optional `X-Tenant-ID` header and tenant switcher
 - **ERP**: dense data tables, CRUD flows, URL-synced filters
-- **Kiosk / POS**: fullscreen, touch-friendly screens and a cart flow
+- **Kiosk / POS**: fullscreen, touch-friendly screens, a cart flow and sales that keep working offline
 - **Admin dashboards**: KPI cards and charts
 
 Every part of the template is plain, editable code owned by the developer: no forced SDK, no black-box abstractions.
@@ -36,7 +36,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 7. **Query Conventions:** Toast feedback through typed React Query `meta`, and no retries for client errors (4xx) or mutations.
 8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and export to CSV, Excel and PDF.
 9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
-10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart and optimistic checkout, all running on the in-browser mock API so you can try every flow before a backend exists.
+10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart, optimistic checkout and an offline sales queue, all running on the in-browser mock API so you can try every flow before a backend exists.
 11. **Tested in Every Build Mode:** Unit tests for the core library and an end-to-end suite that runs every user flow against both the server build and the static export, on every push.
 
 ## Project Structure
@@ -73,7 +73,7 @@ sandrone/
 │   │   ├── auth/            # Session store, login/logout hooks, API, schemas, forms, mock handlers
 │   │   ├── dashboard/       # KPI tiles, revenue and category charts, period filter
 │   │   ├── items/           # CRUD: data table, create/edit sheet, delete, bulk delete, exports
-│   │   └── kiosk/           # Touch product grid, cart (Zustand), optimistic checkout, receipt
+│   │   └── kiosk/           # Touch product grid, cart, optimistic checkout, offline queue (IndexedDB)
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
 │   ├── lib/                 # api-client, permissions, query-client, list-query, form, export, schemas, utils
 │   ├── mocks/               # In-browser mock backend (NEXT_PUBLIC_ENABLE_MOCK_API=true) and its helpers
@@ -381,7 +381,8 @@ Features may import each other's `api.ts`, `schemas.ts` and query keys (the kios
 4. **Match the list convention** in `src/lib/list-query.ts` (page, page size, search, sort and filter params) and the response envelopes in `src/lib/schemas.ts` (`{ data, meta: { page, pageSize, total, pageCount } }`).
 5. **Match the error shape:** the client reads `message`, `code` and `errors` (`{ field: ["message"] }` or `[{ field, message }]`) from error bodies; adjust `normalizeErrorBody` in `src/lib/api-client.ts` if yours differs.
 6. **Multi-tenant:** set `NEXT_PUBLIC_MULTI_TENANT=true`; every request then sends `X-Tenant-ID` with the tenant chosen in the switcher.
-7. **Enforce access on the server.** The guards only shape the UI; every endpoint must check the caller's permissions itself, as the mock handlers do with `requireMockPermission`.
+7. **Orders (kiosk):** `POST /orders` should honour the `Idempotency-Key` header (return the first order for a repeated key, so a retried or queued sale is never charged twice) and may accept `placedAt`, the time of a sale sent late from the offline queue.
+8. **Enforce access on the server.** The guards only shape the UI; every endpoint must check the caller's permissions itself, as the mock handlers do with `requireMockPermission`.
 
 Each feature's endpoints live in its `api.ts`, and responses are validated by its Zod schemas, so a mismatch shows up as a clear `INVALID_RESPONSE` error instead of a broken screen.
 

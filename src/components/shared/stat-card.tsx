@@ -73,7 +73,7 @@ export function StatCard({
           </>
         ) : (
           <>
-            <div className="numeric text-2xl font-semibold tracking-tight">{value}</div>
+            <div className="text-2xl font-semibold tracking-tight">{value}</div>
             {change !== undefined ? (
               <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                 <span className={cn("inline-flex items-center gap-0.5 font-medium", tone)}>

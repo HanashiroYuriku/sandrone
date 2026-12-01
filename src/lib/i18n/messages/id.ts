@@ -131,6 +131,8 @@ export const id: Messages = {
     csv: "CSV (.csv)",
     xlsx: "Excel (.xlsx)",
     pdf: "PDF (.pdf)",
+    exportedAt: "Diekspor {date}",
+    pageOf: "Halaman {page} dari {pages}",
   },
   dataTable: {
     search: "Cari…",
@@ -326,6 +328,15 @@ export const id: Messages = {
       description: "Penjualan bersih per hari, sebelum pajak",
       label: "Grafik garis pendapatan harian. Pilih tampilan tabel untuk melihat angkanya.",
       table: "Pendapatan harian",
+    },
+    export: {
+      title: "Laporan dasbor",
+      period: "Periode: {from} – {to}",
+      summary: "Ringkasan",
+      metric: "Metrik",
+      current: "Periode ini",
+      previous: "Periode sebelumnya",
+      change: "Perubahan",
     },
     categoryChart: {
       title: "Penjualan per kategori",

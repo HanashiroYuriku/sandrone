@@ -24,7 +24,8 @@ export const EXPORT_FORMAT_LABELS = {
  * dates (with a display format); PDF prints them formatted for the site locale; CSV
  * writes the raw value.
  */
-export type ExportValueType = "text" | "number" | "currency" | "date" | "datetime";
+/** `percent` values are fractions: 0.124 is written as 12,4%. */
+export type ExportValueType = "text" | "number" | "currency" | "percent" | "date" | "datetime";
 
 export interface ExportColumn<T> {
   header: string;
@@ -50,7 +51,7 @@ export interface ExportOptions {
 /* -------------------------------------------------------------------------- */
 
 export function isNumericType(type: ExportValueType | undefined): boolean {
-  return type === "number" || type === "currency";
+  return type === "number" || type === "currency" || type === "percent";
 }
 
 export function toDate(value: unknown): Date | null {
@@ -75,6 +76,12 @@ export function formatExportValue(value: unknown, type: ExportValueType = "text"
       break;
     case "number":
       text = typeof value === "number" ? formatNumber(value) : String(value);
+      break;
+    case "percent":
+      text =
+        typeof value === "number"
+          ? formatNumber(value, { style: "percent", maximumFractionDigits: 1 })
+          : String(value);
       break;
     case "date":
     case "datetime": {
@@ -238,4 +245,52 @@ export async function exportRows<T>(
       return;
     }
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reports: several tables in one file                                         */
+/* -------------------------------------------------------------------------- */
+
+/** One table of a report. Build it with `reportSection`, which fixes the row type. */
+export interface ReportSection {
+  /** Sheet name in Excel, heading in the PDF. */
+  title: string;
+  rows: readonly unknown[][];
+  columns: readonly ExportColumn<unknown[]>[];
+}
+
+/** Turns typed rows into a report section (cells resolved once, in column order). */
+export function reportSection<T>(
+  title: string,
+  rows: readonly T[],
+  columns: readonly ExportColumn<T>[],
+): ReportSection {
+  return {
+    title,
+    rows: rows.map((row) => columns.map((column) => column.value(row))),
+    columns: columns.map(({ header, type, width }, index) => ({
+      header,
+      type,
+      width,
+      value: (cells: unknown[]) => cells[index],
+    })),
+  };
+}
+
+/**
+ * Builds and downloads a multi-table report: an Excel workbook with one sheet per section,
+ * or a PDF with each section under its own heading.
+ */
+export async function exportReport(
+  format: Exclude<ExportFormat, "csv">,
+  sections: readonly ReportSection[],
+  options: ExportOptions,
+): Promise<void> {
+  if (format === "xlsx") {
+    const { buildXlsxReportBlob } = await import("@/lib/export-xlsx");
+    downloadBlob(await buildXlsxReportBlob(sections), withExtension(options.filename, "xlsx"));
+    return;
+  }
+  const { buildPdfReportBlob } = await import("@/lib/export-pdf");
+  downloadBlob(await buildPdfReportBlob(sections, options), withExtension(options.filename, "pdf"));
 }

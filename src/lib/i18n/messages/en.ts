@@ -134,6 +134,8 @@ export const en = {
     csv: "CSV (.csv)",
     xlsx: "Excel (.xlsx)",
     pdf: "PDF (.pdf)",
+    exportedAt: "Exported {date}",
+    pageOf: "Page {page} of {pages}",
   },
   dataTable: {
     search: "Search…",
@@ -337,6 +339,15 @@ export const en = {
       description: "Net sales per day, before tax",
       label: "Line chart of daily revenue. Switch to the table view for the values.",
       table: "Daily revenue",
+    },
+    export: {
+      title: "Dashboard report",
+      period: "Period: {from} – {to}",
+      summary: "Summary",
+      metric: "Metric",
+      current: "This period",
+      previous: "Previous period",
+      change: "Change",
     },
     categoryChart: {
       title: "Sales by category",

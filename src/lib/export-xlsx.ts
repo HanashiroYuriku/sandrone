@@ -1,4 +1,9 @@
-import writeXlsxFile, { type Cell, type Row, type SheetData } from "write-excel-file/browser";
+import writeXlsxFile, {
+  type Cell,
+  type Row,
+  type Sheet,
+  type SheetData,
+} from "write-excel-file/browser";
 
 import {
   isNumericType,
@@ -6,6 +11,7 @@ import {
   toWallClockDate,
   type ExportColumn,
   type ExportOptions,
+  type ReportSection,
   type ExportValueType,
 } from "@/lib/export";
 
@@ -18,6 +24,7 @@ import {
 /** Excel number formats. Currency shows "Rp 12.500" in an Indonesian Excel. */
 const FORMATS: Partial<Record<ExportValueType, string>> = {
   currency: '"Rp" #,##0',
+  percent: "0.0%",
   date: "dd mmm yyyy",
   datetime: "dd mmm yyyy hh:mm",
 };
@@ -91,4 +98,29 @@ export async function buildXlsxBlob<T>(
     columns: widths,
     stickyRowsCount: 1,
   }).toBlob();
+}
+
+/** Sheet names must be unique in a workbook: repeats get " 2", " 3"… */
+function uniqueSheetNames(titles: readonly string[]): string[] {
+  const used = new Set<string>();
+  return titles.map((title) => {
+    const base = toSheetName(title);
+    let name = base;
+    for (let index = 2; used.has(name.toLowerCase()); index += 1) {
+      const suffix = ` ${index}`;
+      name = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+    }
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+/** A workbook with one sheet per report section. */
+export async function buildXlsxReportBlob(sections: readonly ReportSection[]): Promise<Blob> {
+  const names = uniqueSheetNames(sections.map((section) => section.title));
+  const sheets: Sheet<Blob>[] = sections.map((section, index) => {
+    const { data, widths } = toXlsxSheet(section.rows, section.columns);
+    return { data, sheet: names[index], columns: widths, stickyRowsCount: 1 };
+  });
+  return writeXlsxFile(sheets).toBlob();
 }

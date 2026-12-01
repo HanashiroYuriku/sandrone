@@ -7,7 +7,9 @@ import {
   isNumericType,
   type ExportColumn,
   type ExportOptions,
+  type ReportSection,
 } from "@/lib/export";
+import { translate } from "@/lib/i18n/translate";
 import { formatDateTime } from "@/lib/utils";
 
 /**
@@ -44,20 +46,20 @@ export function toPdfTable<T>(rows: readonly T[], columns: readonly ExportColumn
   return { head, body, columnStyles };
 }
 
-export async function buildPdfBlob<T>(
-  rows: readonly T[],
-  columns: readonly ExportColumn<T>[],
-  options: ExportOptions,
-): Promise<Blob> {
+type Doc = InstanceType<typeof jsPDF>;
+
+function createDocument(columnCount: number): Doc {
   // Wide tables read better across the page.
-  const doc = new jsPDF({
-    orientation: columns.length > 5 ? "landscape" : "portrait",
+  return new jsPDF({
+    orientation: columnCount > 5 ? "landscape" : "portrait",
     unit: "pt",
     format: "a4",
   });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
+}
 
+/** Title and the "filters · exported at" line. Returns the y below them. */
+function drawHeading(doc: Doc, options: ExportOptions): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
   let y = MARGIN;
   doc.setTextColor(...TEXT_COLOR);
   doc.setFont("helvetica", "bold");
@@ -68,19 +70,31 @@ export async function buildPdfBlob<T>(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(...MUTED_COLOR);
-  const meta = [options.subtitle, `Exported ${formatDateTime(new Date())}`]
+  const meta = [
+    options.subtitle,
+    translate("export.exportedAt", { date: formatDateTime(new Date()) }),
+  ]
     .filter(Boolean)
     .join(" · ")
-    .replace(/[  ]/g, " ");
+    .replace(/[\u00A0\u202F]/g, " ");
   const metaLines = doc.splitTextToSize(meta, pageWidth - MARGIN * 2) as string[];
   doc.text(metaLines, MARGIN, y + 6);
-  y += metaLines.length * 11 + 10;
+  return y + metaLines.length * 11 + 10;
+}
 
+/** Draws one table from `startY`; returns the y below it (on the table's last page). */
+function drawTable<T>(
+  doc: Doc,
+  rows: readonly T[],
+  columns: readonly ExportColumn<T>[],
+  startY: number,
+): number {
   const { head, body, columnStyles } = toPdfTable(rows, columns);
+  let endY = startY;
   autoTable(doc, {
     head,
     body,
-    startY: y,
+    startY,
     margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: MARGIN + 12 },
     showHead: "everyPage",
     theme: "plain",
@@ -88,19 +102,68 @@ export async function buildPdfBlob<T>(
     headStyles: { fontStyle: "bold", fillColor: [244, 244, 245] },
     alternateRowStyles: { fillColor: [250, 250, 250] },
     columnStyles,
+    didDrawPage: (data) => {
+      endY = data.cursor?.y ?? endY;
+    },
   });
+  return endY;
+}
 
-  // Footers once the page count is known.
+/** "Sandrone" and "Page 1 of 3" on every page, once the page count is known. */
+function drawFooters(doc: Doc): void {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page += 1) {
     doc.setPage(page);
     doc.setFontSize(8);
     doc.setTextColor(...MUTED_COLOR);
     doc.text(siteConfig.name, MARGIN, pageHeight - MARGIN / 2);
-    doc.text(`Page ${page} of ${pageCount}`, pageWidth - MARGIN, pageHeight - MARGIN / 2, {
-      align: "right",
-    });
+    doc.text(
+      translate("export.pageOf", { page, pages: pageCount }),
+      pageWidth - MARGIN,
+      pageHeight - MARGIN / 2,
+      { align: "right" },
+    );
+  }
+}
+
+export async function buildPdfBlob<T>(
+  rows: readonly T[],
+  columns: readonly ExportColumn<T>[],
+  options: ExportOptions,
+): Promise<Blob> {
+  const doc = createDocument(columns.length);
+  drawTable(doc, rows, columns, drawHeading(doc, options));
+  drawFooters(doc);
+  return doc.output("blob");
+}
+
+/** Space a section heading and the first rows need before forcing a new page. */
+const MIN_SECTION_SPACE = 90;
+
+/** A report: the heading, then every section as a sub-heading and its table. */
+export async function buildPdfReportBlob(
+  sections: readonly ReportSection[],
+  options: ExportOptions,
+): Promise<Blob> {
+  const widest = Math.max(0, ...sections.map((section) => section.columns.length));
+  const doc = createDocument(widest);
+  const pageHeight = doc.internal.pageSize.getHeight();
+  let y = drawHeading(doc, options);
+
+  for (const section of sections) {
+    if (y > pageHeight - MARGIN - MIN_SECTION_SPACE) {
+      doc.addPage();
+      y = MARGIN;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...TEXT_COLOR);
+    doc.text(section.title, MARGIN, y + 12);
+    y = drawTable(doc, section.rows, section.columns, y + 20) + 18;
   }
 
+  drawFooters(doc);
   return doc.output("blob");
 }

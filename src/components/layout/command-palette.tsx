@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { LanguagesIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 
@@ -19,14 +19,20 @@ import {
 import { filterNavigation, navigation } from "@/config/navigation";
 import { useLogout, useSession } from "@/features/auth/hooks";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
+import { LOCALE_INFO, LOCALES } from "@/lib/i18n/config";
+import { useTranslations } from "@/lib/i18n/react";
 
-/** Global Cmd/Ctrl+K palette: jump to any page the user can open, switch theme, sign out. */
+/**
+ * Global Cmd/Ctrl+K palette: jump to any page the user can open, switch theme or language,
+ * sign out.
+ */
 export function CommandPalette() {
   const router = useRouter();
   const { setTheme } = useTheme();
   const { subject } = useSession();
   const logout = useLogout();
   const { open, setOpen, toggle } = useCommandPalette();
+  const { t, setLocale } = useTranslations();
 
   useKeyboardShortcut({ key: "k", mod: true }, toggle);
 
@@ -42,29 +48,29 @@ export function CommandPalette() {
     <CommandDialog
       open={open}
       onOpenChange={setOpen}
-      title="Command palette"
-      description="Search for a page or an action"
+      title={t("commandPalette.title")}
+      description={t("commandPalette.description")}
     >
       {/* The radix-nova CommandDialog is only the dialog frame; <Command> holds the cmdk state. */}
       <Command>
-        <CommandInput placeholder="Search pages and actions…" />
+        <CommandInput placeholder={t("commandPalette.placeholder")} />
         <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
+          <CommandEmpty>{t("commandPalette.empty")}</CommandEmpty>
 
           {groups.map((group) => (
-            <CommandGroup key={group.title} heading={group.title}>
+            <CommandGroup key={group.title} heading={t(group.title)}>
               {group.items.map((item) => (
                 <CommandItem
                   key={item.href}
-                  value={`${item.title} ${item.description ?? ""}`}
+                  value={`${t(item.title)} ${item.description ? t(item.description) : ""}`}
                   keywords={item.keywords ? [...item.keywords] : undefined}
                   onSelect={() => run(() => router.push(item.href))}
                 >
                   <item.icon />
-                  <span>{item.title}</span>
+                  <span>{t(item.title)}</span>
                   {item.description ? (
                     <span className="ml-auto truncate text-xs text-muted-foreground">
-                      {item.description}
+                      {t(item.description)}
                     </span>
                   ) : null}
                 </CommandItem>
@@ -73,30 +79,53 @@ export function CommandPalette() {
           ))}
 
           <CommandSeparator />
-          <CommandGroup heading="Theme">
-            <CommandItem value="theme light" onSelect={() => run(() => setTheme("light"))}>
+          <CommandGroup heading={t("theme.label")}>
+            <CommandItem
+              value={`theme ${t("theme.label")} ${t("theme.light")}`}
+              onSelect={() => run(() => setTheme("light"))}
+            >
               <SunIcon />
-              Light
+              {t("theme.light")}
             </CommandItem>
-            <CommandItem value="theme dark" onSelect={() => run(() => setTheme("dark"))}>
+            <CommandItem
+              value={`theme ${t("theme.label")} ${t("theme.dark")}`}
+              onSelect={() => run(() => setTheme("dark"))}
+            >
               <MoonIcon />
-              Dark
+              {t("theme.dark")}
             </CommandItem>
-            <CommandItem value="theme system" onSelect={() => run(() => setTheme("system"))}>
+            <CommandItem
+              value={`theme ${t("theme.label")} ${t("theme.system")}`}
+              onSelect={() => run(() => setTheme("system"))}
+            >
               <MonitorIcon />
-              System
+              {t("theme.system")}
             </CommandItem>
           </CommandGroup>
 
           <CommandSeparator />
-          <CommandGroup heading="Account">
+          <CommandGroup heading={t("language.label")}>
+            {LOCALES.map((locale) => (
+              <CommandItem
+                key={locale}
+                value={`language bahasa ${LOCALE_INFO[locale].label}`}
+                onSelect={() => run(() => setLocale(locale))}
+              >
+                <LanguagesIcon />
+                {LOCALE_INFO[locale].label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+
+          <CommandSeparator />
+          <CommandGroup heading={t("account.label")}>
             <CommandItem
-              value="sign out log out"
+              value={`sign out log out keluar ${t("account.signOut")}`}
               disabled={logout.isPending}
               onSelect={() => run(() => logout.mutate())}
             >
               <LogOutIcon />
-              Sign out
+              {t("account.signOut")}
             </CommandItem>
           </CommandGroup>
         </CommandList>

@@ -1,5 +1,8 @@
+"use client";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTableSkeletonProps {
   columnCount: number;
@@ -19,8 +22,13 @@ export function DataTableSkeleton({
   filterCount = 2,
   className,
 }: DataTableSkeletonProps) {
+  const { t } = useTranslations();
   return (
-    <div className={cn("flex flex-col gap-3", className)} role="status" aria-label="Loading table">
+    <div
+      className={cn("flex flex-col gap-3", className)}
+      role="status"
+      aria-label={t("dataTable.loading")}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-1 items-center gap-2">
           <Skeleton className="h-8 w-full sm:w-64" />

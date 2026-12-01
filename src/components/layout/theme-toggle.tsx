@@ -4,6 +4,7 @@ import { MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
+import { useTranslations } from "@/lib/i18n/react";
 
 /**
  * Toggles between light and dark. The icons swap through CSS (`dark:`), so the
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button";
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
+  const { t } = useTranslations();
 
   return (
     <Button
@@ -18,7 +20,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       className="relative"
-      aria-label="Toggle color theme"
+      aria-label={t("theme.toggle")}
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <SunIcon className="scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90" />

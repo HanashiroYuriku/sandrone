@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Separator } from "@/components/ui/separator";
 import type { DataTableFilterOption } from "@/components/data-table/types";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 /** Show a search box in the option list above this many options. */
 const SEARCH_THRESHOLD = 7;
@@ -36,6 +37,7 @@ export function DataTableFacetedFilter<TData, TValue>({
   title,
   options,
 }: DataTableFacetedFilterProps<TData, TValue>) {
+  const { t } = useTranslations();
   const raw = column.getFilterValue();
   const selected = new Set(Array.isArray(raw) ? raw.map(String) : []);
   const selectedOptions = options.filter((option) => selected.has(option.value));
@@ -55,7 +57,7 @@ export function DataTableFacetedFilter<TData, TValue>({
         <Button variant="outline" size="sm" className="border-dashed">
           <CirclePlusIcon aria-hidden />
           {title}
-          <span className="sr-only"> filter</span>
+          <span className="sr-only"> {t("dataTable.filter")}</span>
           {selected.size > 0 ? (
             <>
               <Separator orientation="vertical" className="mx-0.5 h-4" />
@@ -65,7 +67,7 @@ export function DataTableFacetedFilter<TData, TValue>({
               <span className="hidden gap-1 lg:flex">
                 {selectedOptions.length > MAX_VISIBLE_BADGES ? (
                   <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                    {selected.size} selected
+                    {t("dataTable.selected", { count: selected.size })}
                   </Badge>
                 ) : (
                   selectedOptions.map((option) => (
@@ -87,7 +89,7 @@ export function DataTableFacetedFilter<TData, TValue>({
         <Command>
           {options.length > SEARCH_THRESHOLD ? <CommandInput placeholder={title} /> : null}
           <CommandList>
-            <CommandEmpty>No options found.</CommandEmpty>
+            <CommandEmpty>{t("dataTable.noOptions")}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = selected.has(option.value);
@@ -110,7 +112,9 @@ export function DataTableFacetedFilter<TData, TValue>({
                     {Icon ? <Icon aria-hidden className="text-muted-foreground" /> : null}
                     <span>{option.label}</span>
                     {/* cmdk uses aria-selected for the highlighted item, so state goes in text. */}
-                    {isSelected ? <span className="sr-only">(selected)</span> : null}
+                    {isSelected ? (
+                      <span className="sr-only">{t("dataTable.optionSelected")}</span>
+                    ) : null}
                   </CommandItem>
                 );
               })}
@@ -124,7 +128,7 @@ export function DataTableFacetedFilter<TData, TValue>({
                     onSelect={() => column.setFilterValue(undefined)}
                     className="justify-center text-center"
                   >
-                    Clear filter
+                    {t("dataTable.clearFilter")}
                   </CommandItem>
                 </CommandGroup>
               </>

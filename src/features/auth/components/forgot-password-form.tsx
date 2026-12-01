@@ -14,9 +14,11 @@ import { FieldGroup } from "@/components/ui/field";
 import { useForgotPassword } from "@/features/auth/hooks";
 import { type ForgotPasswordFormValues, forgotPasswordFormSchema } from "@/features/auth/schemas";
 import { applyServerErrors } from "@/lib/form";
+import { useTranslations } from "@/lib/i18n/react";
 
 export function ForgotPasswordForm() {
   const request = useForgotPassword();
+  const { t } = useTranslations();
   const form = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordFormSchema),
     defaultValues: { email: "" },
@@ -27,16 +29,15 @@ export function ForgotPasswordForm() {
       <div className="space-y-6">
         <Alert>
           <MailIcon />
-          <AlertTitle>Check your inbox</AlertTitle>
+          <AlertTitle>{t("auth.forgotPassword.sentTitle")}</AlertTitle>
           <AlertDescription>
-            If an account exists for {request.variables.email}, we sent a link to reset the
-            password.
+            {t("auth.forgotPassword.sentDescription", { email: request.variables.email })}
           </AlertDescription>
         </Alert>
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">
             <ArrowLeftIcon aria-hidden />
-            Back to sign in
+            {t("auth.forgotPassword.back")}
           </Link>
         </Button>
       </div>
@@ -57,8 +58,8 @@ export function ForgotPasswordForm() {
         <FormInputField
           control={form.control}
           name="email"
-          label="Email"
-          description="We'll email you a link to choose a new password."
+          label={t("auth.fields.email")}
+          description={t("auth.forgotPassword.hint")}
           disabled={request.isPending}
           inputProps={{ type: "email", autoComplete: "email", inputMode: "email", autoFocus: true }}
         />
@@ -67,14 +68,14 @@ export function ForgotPasswordForm() {
           size="lg"
           className="w-full"
           pending={request.isPending}
-          pendingLabel="Sending…"
+          pendingLabel={t("auth.forgotPassword.pending")}
         >
-          Send reset link
+          {t("auth.forgotPassword.submit")}
         </SubmitButton>
         <Button asChild variant="ghost" className="w-full">
           <Link href="/login">
             <ArrowLeftIcon aria-hidden />
-            Back to sign in
+            {t("auth.forgotPassword.back")}
           </Link>
         </Button>
       </FieldGroup>

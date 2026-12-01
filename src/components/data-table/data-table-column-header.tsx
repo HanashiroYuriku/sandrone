@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTableColumnHeaderProps<TData, TValue> {
   column: Column<TData, TValue>;
@@ -31,6 +32,7 @@ export function DataTableColumnHeader<TData, TValue>({
   title,
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
+  const { t } = useTranslations();
   const label = title ?? column.columnDef.meta?.label ?? column.id;
   const canSort = column.getCanSort();
   const canHide = column.getCanHide();
@@ -57,7 +59,7 @@ export function DataTableColumnHeader<TData, TValue>({
           ) : null}
           {sorted ? (
             <span className="sr-only">
-              {sorted === "asc" ? "(sorted ascending)" : "(sorted descending)"}
+              {sorted === "asc" ? t("dataTable.sortedAscending") : t("dataTable.sortedDescending")}
             </span>
           ) : null}
         </Button>
@@ -67,16 +69,16 @@ export function DataTableColumnHeader<TData, TValue>({
           <>
             <DropdownMenuItem onSelect={() => column.toggleSorting(false)}>
               <ArrowUpIcon aria-hidden />
-              Ascending
+              {t("dataTable.ascending")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => column.toggleSorting(true)}>
               <ArrowDownIcon aria-hidden />
-              Descending
+              {t("dataTable.descending")}
             </DropdownMenuItem>
             {sorted ? (
               <DropdownMenuItem onSelect={() => column.clearSorting()}>
                 <XIcon aria-hidden />
-                Clear sorting
+                {t("dataTable.clearSorting")}
               </DropdownMenuItem>
             ) : null}
           </>
@@ -85,7 +87,7 @@ export function DataTableColumnHeader<TData, TValue>({
         {canHide ? (
           <DropdownMenuItem onSelect={() => column.toggleVisibility(false)}>
             <EyeOffIcon aria-hidden />
-            Hide column
+            {t("dataTable.hideColumn")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

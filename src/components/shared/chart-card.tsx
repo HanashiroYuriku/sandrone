@@ -14,6 +14,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface ChartCardProps {
   title: ReactNode;
@@ -46,6 +47,7 @@ export function ChartCard({
   className,
 }: ChartCardProps) {
   const [view, setView] = useState<"chart" | "table">("chart");
+  const { t } = useTranslations();
 
   return (
     <Card className={className}>
@@ -59,12 +61,12 @@ export function ChartCard({
             size="sm"
             value={view}
             onValueChange={(value) => value && setView(value as "chart" | "table")}
-            aria-label="Show as"
+            aria-label={t("chart.showAs")}
           >
-            <ToggleGroupItem value="chart" aria-label="Chart">
+            <ToggleGroupItem value="chart" aria-label={t("chart.chart")}>
               <ChartColumnIcon aria-hidden />
             </ToggleGroupItem>
-            <ToggleGroupItem value="table" aria-label="Table">
+            <ToggleGroupItem value="table" aria-label={t("chart.table")}>
               <TableIcon aria-hidden />
             </ToggleGroupItem>
           </ToggleGroup>

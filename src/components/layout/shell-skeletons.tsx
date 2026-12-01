@@ -1,9 +1,13 @@
+"use client";
+
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "@/lib/i18n/react";
 
 /** Placeholder for the dashboard shell while the session loads. Mirrors its layout. */
 export function DashboardShellSkeleton() {
+  const { t } = useTranslations();
   return (
-    <div className="flex min-h-svh w-full" aria-busy="true" aria-label="Loading">
+    <div className="flex min-h-svh w-full" aria-busy="true" aria-label={t("common.loading")}>
       <div className="hidden w-64 shrink-0 flex-col gap-4 border-r bg-sidebar p-4 md:flex">
         <Skeleton className="h-8 w-36" />
         <div className="mt-4 space-y-2">
@@ -38,8 +42,9 @@ export function DashboardShellSkeleton() {
 
 /** Placeholder for the kiosk shell while the session loads. */
 export function KioskShellSkeleton() {
+  const { t } = useTranslations();
   return (
-    <div className="flex h-dvh flex-col" aria-busy="true" aria-label="Loading">
+    <div className="flex h-dvh flex-col" aria-busy="true" aria-label={t("common.loading")}>
       <div className="flex h-16 items-center gap-4 border-b px-6">
         <Skeleton className="h-8 w-36" />
         <Skeleton className="ml-auto h-8 w-48" />
@@ -58,8 +63,9 @@ export function KioskShellSkeleton() {
 
 /** Placeholder for the centered auth card. */
 export function AuthCardSkeleton() {
+  const { t } = useTranslations();
   return (
-    <div className="w-full space-y-4" aria-busy="true" aria-label="Loading">
+    <div className="w-full space-y-4" aria-busy="true" aria-label={t("common.loading")}>
       <Skeleton className="h-7 w-40" />
       <Skeleton className="h-4 w-64" />
       <Skeleton className="h-9 w-full" />

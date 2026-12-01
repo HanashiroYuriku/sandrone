@@ -23,12 +23,14 @@ import {
 import { env } from "@/config/env";
 import { filterNavigation, isNavItemActive, navigation } from "@/config/navigation";
 import { useSession } from "@/features/auth/hooks";
+import { useTranslations } from "@/lib/i18n/react";
 
 export function AppSidebar() {
   const pathname = usePathname();
   const { subject } = useSession();
   const { isMobile, setOpenMobile } = useSidebar();
   const groups = useMemo(() => filterNavigation(navigation, subject), [subject]);
+  const { t } = useTranslations();
 
   return (
     <Sidebar collapsible="icon">
@@ -51,13 +53,13 @@ export function AppSidebar() {
       <SidebarContent>
         {groups.map((group) => (
           <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+            <SidebarGroupLabel>{t(group.title)}</SidebarGroupLabel>
             <SidebarMenu>
               {group.items.map((item) => {
                 const active = isNavItemActive(pathname, item.href);
                 return (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={t(item.title)}>
                       <Link
                         href={item.href}
                         aria-current={active ? "page" : undefined}
@@ -67,7 +69,7 @@ export function AppSidebar() {
                         }}
                       >
                         <item.icon aria-hidden />
-                        <span>{item.title}</span>
+                        <span>{t(item.title)}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

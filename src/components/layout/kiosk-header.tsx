@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { Brand } from "@/components/layout/brand";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -20,10 +21,12 @@ import { useLogout, useSession } from "@/features/auth/hooks";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useNow } from "@/hooks/use-now";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useTranslations } from "@/lib/i18n/react";
 import { cn, formatDate, getInitials } from "@/lib/utils";
 
 function ConnectionBadge() {
   const online = useOnlineStatus();
+  const { t } = useTranslations();
   return (
     <Badge
       variant="outline"
@@ -35,7 +38,7 @@ function ConnectionBadge() {
       aria-live="polite"
     >
       {online ? <WifiIcon aria-hidden /> : <WifiOffIcon aria-hidden />}
-      {online ? "Online" : "Offline"}
+      {online ? t("connection.online") : t("connection.offline")}
     </Badge>
   );
 }
@@ -59,6 +62,7 @@ export function KioskHeader() {
   const { user, subject, activeTenant } = useSession();
   const { isFullscreen, isSupported, toggle } = useFullscreen();
   const logout = useLogout();
+  const { t } = useTranslations();
 
   // Users who can open other pages get a way back; kiosk-only users can only sign out.
   const homeHref = getHomeHref(subject);
@@ -72,7 +76,7 @@ export function KioskHeader() {
           variant="ghost"
           size="icon-lg"
           className="touch-target"
-          aria-label="Exit kiosk"
+          aria-label={t("kiosk.exit")}
         >
           <Link href={exitHref}>
             <ArrowLeftIcon />
@@ -97,11 +101,12 @@ export function KioskHeader() {
             <span className="text-sm leading-tight">
               <span className="block font-medium">{user.name}</span>
               <span className="block text-xs text-muted-foreground capitalize">
-                {user.roles[0] ?? "Cashier"}
+                {user.roles[0] ?? t("kiosk.cashier")}
               </span>
             </span>
           </span>
         ) : null}
+        <LanguageSwitcher className="touch-target" />
         <ThemeToggle />
         {isSupported ? (
           <Button
@@ -110,7 +115,7 @@ export function KioskHeader() {
             size="icon-lg"
             className="touch-target"
             onClick={() => void toggle()}
-            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            aria-label={isFullscreen ? t("kiosk.exitFullscreen") : t("kiosk.enterFullscreen")}
             aria-pressed={isFullscreen}
           >
             {isFullscreen ? <MinimizeIcon /> : <MaximizeIcon />}
@@ -126,7 +131,7 @@ export function KioskHeader() {
             onClick={() => logout.mutate()}
           >
             <LogOutIcon aria-hidden />
-            <span className="hidden sm:inline">Sign out</span>
+            <span className="hidden sm:inline">{t("account.signOut")}</span>
           </Button>
         )}
       </div>

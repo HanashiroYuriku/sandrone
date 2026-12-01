@@ -21,10 +21,12 @@ import { DemoAccounts } from "@/features/auth/components/demo-accounts";
 import { useLogin } from "@/features/auth/hooks";
 import { type LoginFormValues, loginFormSchema } from "@/features/auth/schemas";
 import { applyServerErrors, SERVER_ERROR_KEY } from "@/lib/form";
+import { useTranslations } from "@/lib/i18n/react";
 
 export function LoginForm() {
   const login = useLogin();
   const [showPassword, setShowPassword] = useState(false);
+  const { t } = useTranslations();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -52,7 +54,7 @@ export function LoginForm() {
           <FormInputField
             control={form.control}
             name="email"
-            label="Email"
+            label={t("auth.fields.email")}
             disabled={busy}
             inputProps={{
               type: "email",
@@ -66,13 +68,13 @@ export function LoginForm() {
             control={form.control}
             name="password"
             disabled={busy}
-            label="Password"
+            label={t("auth.fields.password")}
             labelAction={
               <Link
                 href="/forgot-password"
                 className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Forgot password?
+                {t("auth.signIn.forgot")}
               </Link>
             }
           >
@@ -93,7 +95,9 @@ export function LoginForm() {
                   <InputGroupButton
                     size="icon-xs"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? t("auth.fields.hidePassword") : t("auth.fields.showPassword")
+                    }
                     aria-pressed={showPassword}
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -103,9 +107,14 @@ export function LoginForm() {
             )}
           </FormField>
 
-          <SubmitButton size="lg" className="w-full" pending={busy} pendingLabel="Signing in…">
+          <SubmitButton
+            size="lg"
+            className="w-full"
+            pending={busy}
+            pendingLabel={t("auth.signIn.pending")}
+          >
             <LogInIcon aria-hidden />
-            Sign in
+            {t("auth.signIn.submit")}
           </SubmitButton>
         </FieldGroup>
       </form>

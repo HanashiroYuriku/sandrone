@@ -43,15 +43,18 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export type AuthTokens = z.infer<typeof authTokensSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 
-/* Form schemas: shared by the form state and the request payload. */
+/*
+ * Form schemas: shared by the form state and the request payload. Error messages are
+ * message keys (src/lib/i18n/messages), translated where the form shows them.
+ */
 
 export const loginFormSchema = z.object({
-  email: z.email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
+  email: z.email("validation.email"),
+  password: z.string().min(1, "validation.passwordRequired"),
 });
 
 export const forgotPasswordFormSchema = z.object({
-  email: z.email("Enter a valid email address."),
+  email: z.email("validation.email"),
 });
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;

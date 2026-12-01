@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function KioskPage() {
   return (
     <PermissionGuard permission="kiosk.access" fallback={<AccessDenied />}>
-      <KioskSplitView asideLabel="Current order" aside={<CartPanel />}>
+      <KioskSplitView asideLabel="kiosk.cart.title" aside={<CartPanel />}>
         {/* The catalog reads `?category=`; Suspense lets the static page prerender. */}
         <Suspense>
           <ProductCatalog />

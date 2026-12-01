@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getErrorMessage } from "@/lib/api-client";
 import { EXPORT_FORMAT_LABELS, type ExportFormat } from "@/lib/export";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTableExportButtonProps {
   /**
@@ -31,17 +32,19 @@ interface DataTableExportButtonProps {
 export function DataTableExportButton({
   onExport,
   formats = ["csv", "xlsx", "pdf"],
-  label = "Export",
+  label,
   disabled = false,
 }: DataTableExportButtonProps) {
   const [pending, setPending] = useState(false);
+  const { t } = useTranslations();
+  const text = label ?? t("export.label");
 
   async function run(format: ExportFormat) {
     setPending(true);
     try {
       await onExport(format);
     } catch (error) {
-      toast.error("Export failed", { description: getErrorMessage(error) });
+      toast.error(t("export.failed"), { description: getErrorMessage(error) });
     } finally {
       setPending(false);
     }
@@ -64,8 +67,8 @@ export function DataTableExportButton({
         onClick={() => void run(onlyFormat)}
       >
         {icon}
-        <span className="hidden sm:inline">{label}</span>
-        <span className="sr-only sm:hidden">{label}</span>
+        <span className="hidden sm:inline">{text}</span>
+        <span className="sr-only sm:hidden">{text}</span>
       </Button>
     );
   }
@@ -80,14 +83,14 @@ export function DataTableExportButton({
           aria-busy={pending || undefined}
         >
           {icon}
-          <span className="hidden sm:inline">{label}</span>
-          <span className="sr-only sm:hidden">{label}</span>
+          <span className="hidden sm:inline">{text}</span>
+          <span className="sr-only sm:hidden">{text}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {formats.map((format) => (
           <DropdownMenuItem key={format} onSelect={() => void run(format)}>
-            {EXPORT_FORMAT_LABELS[format]}
+            {t(EXPORT_FORMAT_LABELS[format])}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

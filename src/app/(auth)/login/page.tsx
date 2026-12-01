@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { TranslatedHeading } from "@/components/shared/translated-heading";
 import { LoginForm } from "@/features/auth/components/login-form";
 
 export const metadata: Metadata = {
@@ -9,10 +10,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-        <p className="text-sm text-muted-foreground">Enter your email and password to continue.</p>
-      </div>
+      <TranslatedHeading title="auth.signIn.title" description="auth.signIn.description" />
       <LoginForm />
     </div>
   );

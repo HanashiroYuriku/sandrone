@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface ErrorPageProps {
   /** Errors thrown in Client Components may be any value, not only `Error`. */
@@ -30,6 +31,7 @@ function getDigest(error: unknown): string | undefined {
 
 /** Error boundary for every route below the root layout. */
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
+  const { t } = useTranslations();
   useEffect(() => {
     // Hook your error reporting (Sentry, Datadog, …) in here.
     console.error(error);
@@ -44,22 +46,22 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
           <EmptyMedia variant="icon">
             <TriangleExclamationPointIcon />
           </EmptyMedia>
-          <EmptyTitle>Something went wrong</EmptyTitle>
-          <EmptyDescription>
-            An unexpected error occurred. Try again, or go back to the home page.
-          </EmptyDescription>
+          <EmptyTitle>{t("error.title")}</EmptyTitle>
+          <EmptyDescription>{t("error.description")}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="flex-row justify-center gap-2">
           <Button type="button" onClick={() => retry()}>
             <RotateCwIcon aria-hidden />
-            Try again
+            {t("common.tryAgain")}
           </Button>
           <Button asChild variant="outline">
-            <Link href="/">Go home</Link>
+            <Link href="/">{t("common.goHome")}</Link>
           </Button>
         </EmptyContent>
         {digest ? (
-          <p className="font-mono text-xs text-muted-foreground">Reference: {digest}</p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {t("error.reference", { digest })}
+          </p>
         ) : null}
       </Empty>
     </main>

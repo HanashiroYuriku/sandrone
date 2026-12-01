@@ -1,21 +1,24 @@
 import { LayoutDashboardIcon, type LucideIcon, PackageIcon, StoreIcon } from "lucide-react";
 
+import type { MessageKey } from "@/lib/i18n/translate";
 import { type AccessRule, type AccessSubject, canAccess } from "@/lib/permissions";
 
 export interface NavItem {
-  title: string;
+  /** Message key of the page name (see src/lib/i18n/messages). */
+  title: MessageKey;
   href: string;
   icon: LucideIcon;
-  /** Shown in the command palette. */
-  description?: string;
-  /** Extra search terms for the command palette. */
+  /** Message key of the line shown in the command palette. */
+  description?: MessageKey;
+  /** Extra search terms for the command palette, in every supported language. */
   keywords?: readonly string[];
   /** Hidden from users who don't pass the rule. The page must still guard itself. */
   access?: AccessRule;
 }
 
 export interface NavGroup {
-  title: string;
+  /** Message key of the group heading. */
+  title: MessageKey;
   items: readonly NavItem[];
 }
 
@@ -25,35 +28,44 @@ export interface NavGroup {
  */
 export const navigation: readonly NavGroup[] = [
   {
-    title: "Overview",
+    title: "nav.groups.overview",
     items: [
       {
-        title: "Dashboard",
+        title: "nav.dashboard.title",
         href: "/dashboard",
         icon: LayoutDashboardIcon,
-        description: "KPIs and analytics",
-        keywords: ["home", "analytics", "kpi", "reports"],
+        description: "nav.dashboard.description",
+        keywords: ["home", "analytics", "kpi", "reports", "beranda", "analitik", "laporan"],
         access: { permission: "dashboard.read" },
       },
     ],
   },
   {
-    title: "Operations",
+    title: "nav.groups.operations",
     items: [
       {
-        title: "Items",
+        title: "nav.items.title",
         href: "/items",
         icon: PackageIcon,
-        description: "Manage the item catalog",
-        keywords: ["products", "inventory", "catalog", "stock"],
+        description: "nav.items.description",
+        keywords: [
+          "products",
+          "inventory",
+          "catalog",
+          "stock",
+          "barang",
+          "produk",
+          "katalog",
+          "stok",
+        ],
         access: { permission: "items.read" },
       },
       {
-        title: "Kiosk",
+        title: "nav.kiosk.title",
         href: "/kiosk",
         icon: StoreIcon,
-        description: "Open the point-of-sale screen",
-        keywords: ["pos", "cashier", "checkout", "sale"],
+        description: "nav.kiosk.description",
+        keywords: ["pos", "cashier", "checkout", "sale", "kasir", "penjualan", "bayar"],
         access: { permission: "kiosk.access" },
       },
     ],

@@ -15,6 +15,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
@@ -36,10 +37,12 @@ export function DataTableToolbar<TData>({
   table,
   state,
   searchable = true,
-  searchPlaceholder = "Search…",
+  searchPlaceholder,
   searchDebounceMs = 300,
   children,
 }: DataTableToolbarProps<TData>) {
+  const { t } = useTranslations();
+  const placeholder = searchPlaceholder ?? t("dataTable.search");
   // The input updates on every keystroke; the URL (and the request) once typing pauses.
   const [input, setInput] = useState(state.search);
   const [syncedSearch, setSyncedSearch] = useState(state.search);
@@ -71,8 +74,8 @@ export function DataTableToolbar<TData>({
             <InputGroupInput
               type="search"
               value={input}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder.replace(/…$/, "")}
+              placeholder={placeholder}
+              aria-label={placeholder.replace(/(…|\.\.\.)$/, "")}
               onChange={(event) => {
                 setInput(event.target.value);
                 commitSearch.run(event.target.value);
@@ -91,7 +94,7 @@ export function DataTableToolbar<TData>({
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="icon-xs"
-                  aria-label="Clear search"
+                  aria-label={t("dataTable.clearSearch")}
                   onClick={() => {
                     commitSearch.cancel();
                     setInput("");
@@ -116,7 +119,7 @@ export function DataTableToolbar<TData>({
 
         {state.isFiltered || input ? (
           <Button variant="ghost" size="sm" onClick={reset}>
-            Reset
+            {t("dataTable.reset")}
             <XIcon aria-hidden />
           </Button>
         ) : null}

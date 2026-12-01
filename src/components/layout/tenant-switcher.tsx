@@ -16,6 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useSession, useSwitchTenant } from "@/features/auth/hooks";
+import { useTranslations } from "@/lib/i18n/react";
 
 /**
  * Switches the active tenant (sent as X-Tenant-ID). Rendered only when
@@ -26,6 +27,7 @@ export function TenantSwitcher() {
   const { user, activeTenant } = useSession();
   const switchTenant = useSwitchTenant();
   const tenants = user?.tenants ?? [];
+  const { t } = useTranslations();
 
   return (
     <SidebarMenu>
@@ -41,8 +43,10 @@ export function TenantSwitcher() {
                 <BuildingIcon className="size-4" aria-hidden />
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{activeTenant?.name ?? "No tenant"}</span>
-                <span className="truncate text-xs text-muted-foreground">Tenant</span>
+                <span className="truncate font-medium">
+                  {activeTenant?.name ?? t("tenant.none")}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{t("tenant.label")}</span>
               </span>
               <ChevronsUpDownIcon className="ml-auto" aria-hidden />
             </SidebarMenuButton>
@@ -53,13 +57,15 @@ export function TenantSwitcher() {
             align="start"
             sideOffset={4}
           >
-            <DropdownMenuLabel className="text-xs text-muted-foreground">Tenants</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">
+              {t("tenant.list")}
+            </DropdownMenuLabel>
             {tenants.map((tenant) => (
               <DropdownMenuItem key={tenant.id} onSelect={() => switchTenant(tenant.id)}>
                 <BuildingIcon aria-hidden />
                 <span className="truncate">{tenant.name}</span>
                 {tenant.id === activeTenant?.id ? (
-                  <CheckIcon className="ml-auto" aria-label="Active" />
+                  <CheckIcon className="ml-auto" aria-label={t("tenant.active")} />
                 ) : null}
               </DropdownMenuItem>
             ))}

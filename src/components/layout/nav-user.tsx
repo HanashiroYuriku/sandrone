@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import {
+  ChevronsUpDownIcon,
+  LanguagesIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,6 +32,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useLogout, useSession } from "@/features/auth/hooks";
+import { LOCALE_INFO, LOCALES, isLocale } from "@/lib/i18n/config";
+import { useTranslations } from "@/lib/i18n/react";
 import { getInitials } from "@/lib/utils";
 
 function UserIdentity({
@@ -50,12 +59,13 @@ function UserIdentity({
   );
 }
 
-/** Sidebar footer: who is signed in, theme choice, sign out. */
+/** Sidebar footer: who is signed in, theme and language choice, sign out. */
 export function NavUser() {
   const { isMobile } = useSidebar();
   const { user } = useSession();
   const { theme, setTheme } = useTheme();
   const logout = useLogout();
+  const { t, chosen, setLocale } = useTranslations();
 
   if (!user) return null;
 
@@ -87,22 +97,47 @@ export function NavUser() {
                 <DropdownMenuSubTrigger>
                   <SunIcon className="dark:hidden" aria-hidden />
                   <MoonIcon className="hidden dark:block" aria-hidden />
-                  Theme
+                  {t("theme.label")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
                     <DropdownMenuRadioItem value="light">
                       <SunIcon aria-hidden />
-                      Light
+                      {t("theme.light")}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="dark">
                       <MoonIcon aria-hidden />
-                      Dark
+                      {t("theme.dark")}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="system">
                       <MonitorIcon aria-hidden />
-                      System
+                      {t("theme.system")}
                     </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <LanguagesIcon aria-hidden />
+                  {t("language.label")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={chosen ?? "auto"}
+                    onValueChange={(value) => setLocale(isLocale(value) ? value : null)}
+                  >
+                    <DropdownMenuRadioItem value="auto">
+                      {t("language.automatic")}
+                    </DropdownMenuRadioItem>
+                    {LOCALES.map((locale) => (
+                      <DropdownMenuRadioItem
+                        key={locale}
+                        value={locale}
+                        lang={LOCALE_INFO[locale].intl}
+                      >
+                        {LOCALE_INFO[locale].label}
+                      </DropdownMenuRadioItem>
+                    ))}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
@@ -110,7 +145,7 @@ export function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
               <LogOutIcon aria-hidden />
-              Sign out
+              {t("account.signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

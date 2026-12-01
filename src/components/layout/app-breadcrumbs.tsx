@@ -13,6 +13,8 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { findNavItem, navigation } from "@/config/navigation";
+import { useTranslations } from "@/lib/i18n/react";
+import type { Translate } from "@/lib/i18n/translate";
 
 interface Crumb {
   title: string;
@@ -28,7 +30,7 @@ function humanize(segment: string): string {
  * "Group / Page / Sub-page" built from the navigation config; path segments below a
  * menu entry (e.g. /items/archive) are humanized. The last crumb is the current page.
  */
-function buildCrumbs(pathname: string): Crumb[] {
+function buildCrumbs(pathname: string, t: Translate): Crumb[] {
   const item = findNavItem(pathname);
   if (!item) {
     return pathname
@@ -39,8 +41,8 @@ function buildCrumbs(pathname: string): Crumb[] {
 
   const group = navigation.find((candidate) => candidate.items.includes(item));
   const crumbs: Crumb[] = [];
-  if (group) crumbs.push({ title: group.title });
-  crumbs.push({ title: item.title, href: item.href });
+  if (group) crumbs.push({ title: t(group.title) });
+  crumbs.push({ title: t(item.title), href: item.href });
 
   const rest = pathname.slice(item.href.length).split("/").filter(Boolean);
   let href = item.href;
@@ -53,10 +55,11 @@ function buildCrumbs(pathname: string): Crumb[] {
 
 export function AppBreadcrumbs() {
   const pathname = usePathname();
-  const crumbs = useMemo(() => buildCrumbs(pathname), [pathname]);
+  const { t } = useTranslations();
+  const crumbs = useMemo(() => buildCrumbs(pathname, t), [pathname, t]);
 
   return (
-    <Breadcrumb>
+    <Breadcrumb aria-label={t("common.breadcrumb")}>
       <BreadcrumbList>
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;

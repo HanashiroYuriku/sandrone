@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTableProps<TData> {
   table: TanstackTable<TData>;
@@ -59,6 +60,7 @@ export function DataTable<TData>({
   density,
   className,
 }: DataTableProps<TData>) {
+  const { t } = useTranslations();
   const columns = table.getVisibleLeafColumns();
   const rows = table.getRowModel().rows;
   const hasError = error !== undefined && error !== null;
@@ -90,8 +92,8 @@ export function DataTable<TData>({
           {emptyState ?? (
             <EmptyState
               icon={SearchXIcon}
-              title="No results"
-              description="Nothing matches the current search and filters."
+              title={t("dataTable.noResults")}
+              description={t("dataTable.noResultsDescription")}
             />
           )}
         </TableCell>

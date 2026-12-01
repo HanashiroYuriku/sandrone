@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslations } from "@/lib/i18n/react";
+import { translateMessage } from "@/lib/i18n/translate";
 
 /**
  * Field wrappers for React Hook Form: label, control, description and error message in
@@ -76,6 +78,7 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
   children,
 }: FormFieldProps<T, N>) {
   const id = useId();
+  const { t } = useTranslations();
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
 
@@ -105,7 +108,13 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
             {description ? (
               <FieldDescription id={descriptionId}>{description}</FieldDescription>
             ) : null}
-            {fieldState.invalid ? <FieldError id={errorId} errors={[fieldState.error]} /> : null}
+            {fieldState.invalid ? (
+              <FieldError
+                id={errorId}
+                // Schema messages are i18n keys; server messages are shown as they come.
+                errors={[{ message: translateMessage(t, fieldState.error?.message) }]}
+              />
+            ) : null}
           </>
         );
 
@@ -235,9 +244,10 @@ export interface SelectOption {
 
 export function FormSelectField<T extends FieldValues, N extends FieldPath<T>>({
   options,
-  placeholder = "Select…",
+  placeholder,
   ...props
 }: BaseFieldProps<T, N> & { options: readonly SelectOption[]; placeholder?: string }) {
+  const { t } = useTranslations();
   return (
     <FormField {...props}>
       {({ id, field, controlProps }) => (
@@ -254,7 +264,7 @@ export function FormSelectField<T extends FieldValues, N extends FieldPath<T>>({
             onBlur={field.onBlur}
             className="w-full"
           >
-            <SelectValue placeholder={placeholder} />
+            <SelectValue placeholder={placeholder ?? t("common.select")} />
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (

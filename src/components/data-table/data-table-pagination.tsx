@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatNumber } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n/react";
 
 interface DataTablePaginationProps<TData> {
   table: Table<TData>;
@@ -30,6 +30,7 @@ export function DataTablePagination<TData>({
   pageSizeOptions = PAGE_SIZE_OPTIONS,
 }: DataTablePaginationProps<TData>) {
   const pageSizeLabelId = useId();
+  const { t } = useTranslations();
   const { pageIndex, pageSize } = table.getState().pagination;
   const pageCount = Math.max(1, table.getPageCount());
   const rowCount = table.getRowCount();
@@ -45,16 +46,19 @@ export function DataTablePagination<TData>({
     <div className="flex flex-col-reverse gap-3 px-1 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {selectedCount > 0
-          ? `${formatNumber(selectedCount)} of ${formatNumber(table.getRowModel().rows.length)} row(s) selected`
+          ? t("dataTable.rowsSelected", {
+              count: selectedCount,
+              total: table.getRowModel().rows.length,
+            })
           : rowCount > 0
-            ? `${formatNumber(first)}–${formatNumber(last)} of ${formatNumber(rowCount)}`
-            : "No rows"}
+            ? t("dataTable.range", { first, last, total: rowCount })
+            : t("dataTable.noRows")}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
           <span id={pageSizeLabelId} className="text-sm font-medium whitespace-nowrap">
-            Rows per page
+            {t("dataTable.rowsPerPage")}
           </span>
           <Select
             value={String(pageSize)}
@@ -73,9 +77,9 @@ export function DataTablePagination<TData>({
           </Select>
         </div>
 
-        <nav aria-label="Pagination" className="flex items-center gap-1">
+        <nav aria-label={t("dataTable.pagination")} className="flex items-center gap-1">
           <span className="mr-2 text-sm font-medium whitespace-nowrap">
-            Page {formatNumber(pageIndex + 1)} of {formatNumber(pageCount)}
+            {t("dataTable.page", { page: pageIndex + 1, pages: pageCount })}
           </span>
           <Button
             variant="outline"
@@ -83,7 +87,7 @@ export function DataTablePagination<TData>({
             className="hidden lg:inline-flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
-            aria-label="First page"
+            aria-label={t("dataTable.firstPage")}
           >
             <ChevronsLeftIcon aria-hidden />
           </Button>
@@ -92,7 +96,7 @@ export function DataTablePagination<TData>({
             size="icon-sm"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
-            aria-label="Previous page"
+            aria-label={t("dataTable.previousPage")}
           >
             <ChevronLeftIcon aria-hidden />
           </Button>
@@ -101,7 +105,7 @@ export function DataTablePagination<TData>({
             size="icon-sm"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
-            aria-label="Next page"
+            aria-label={t("dataTable.nextPage")}
           >
             <ChevronRightIcon aria-hidden />
           </Button>
@@ -111,7 +115,7 @@ export function DataTablePagination<TData>({
             className="hidden lg:inline-flex"
             onClick={() => table.setPageIndex(pageCount - 1)}
             disabled={!table.getCanNextPage()}
-            aria-label="Last page"
+            aria-label={t("dataTable.lastPage")}
           >
             <ChevronsRightIcon aria-hidden />
           </Button>

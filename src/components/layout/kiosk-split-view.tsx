@@ -1,5 +1,9 @@
+"use client";
+
 import type * as React from "react";
 
+import { useTranslations } from "@/lib/i18n/react";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
 interface KioskSplitViewProps {
@@ -7,8 +11,8 @@ interface KioskSplitViewProps {
   children: React.ReactNode;
   /** Side panel, e.g. the order summary. Stacks below the main area on small screens. */
   aside: React.ReactNode;
-  /** Accessible name of the side panel. */
-  asideLabel: string;
+  /** Message key of the side panel's accessible name. */
+  asideLabel: MessageKey;
   className?: string;
 }
 
@@ -17,6 +21,7 @@ interface KioskSplitViewProps {
  * screens, stacked on tablets in portrait.
  */
 export function KioskSplitView({ children, aside, asideLabel, className }: KioskSplitViewProps) {
+  const { t } = useTranslations();
   return (
     <div
       className={cn(
@@ -26,7 +31,7 @@ export function KioskSplitView({ children, aside, asideLabel, className }: Kiosk
     >
       <section className="min-h-0 overflow-y-auto p-4 sm:p-6">{children}</section>
       <aside
-        aria-label={asideLabel}
+        aria-label={t(asideLabel)}
         className="flex max-h-[45dvh] min-h-0 flex-col border-t bg-muted/30 lg:max-h-none lg:border-t-0 lg:border-l"
       >
         {aside}

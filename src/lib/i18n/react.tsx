@@ -49,6 +49,8 @@ export function useTranslations() {
 const ROUTE_TITLES: Record<string, MessageKey> = {
   "/login": "auth.signIn.title",
   "/forgot-password": "auth.forgotPassword.title",
+  "/reset-password": "auth.resetPassword.title",
+  "/verify-email": "auth.verifyEmail.title",
 };
 
 /**

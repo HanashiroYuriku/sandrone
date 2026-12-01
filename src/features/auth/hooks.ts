@@ -7,7 +7,12 @@ import { useRouter } from "next/navigation";
 import { getHomeHref } from "@/config/navigation";
 import { authApi, authKeys } from "@/features/auth/api";
 import { LOGIN_PATH, readNextParam } from "@/features/auth/redirect";
-import type { AuthUser, ForgotPasswordFormValues, Tenant } from "@/features/auth/schemas";
+import type {
+  AuthUser,
+  ForgotPasswordFormValues,
+  ResetPasswordPayload,
+  Tenant,
+} from "@/features/auth/schemas";
 import { useAuthHydrated, useAuthStore } from "@/features/auth/store";
 import { type AccessRule, type AccessSubject, canAccess } from "@/lib/permissions";
 
@@ -100,6 +105,28 @@ export function useLogout() {
 export function useForgotPassword() {
   return useMutation({
     mutationFn: (values: ForgotPasswordFormValues) => authApi.forgotPassword(values),
+  });
+}
+
+/** Sets a new password from a reset link. Errors (expired token, weak password) go to the form. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (payload: ResetPasswordPayload) => authApi.resetPassword(payload),
+  });
+}
+
+/**
+ * Verifies an email token once. A query rather than a mutation: it runs on page load, and
+ * React Query dedupes it, so Strict Mode's double effects can't spend a one-time token twice.
+ */
+export function useVerifyEmail(token: string | null) {
+  return useQuery({
+    queryKey: authKeys.verifyEmail(token ?? ""),
+    queryFn: () => authApi.verifyEmail(token ?? "").then(() => true),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
   });
 }
 

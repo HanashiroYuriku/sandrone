@@ -57,5 +57,29 @@ export const forgotPasswordFormSchema = z.object({
   email: z.email("validation.email"),
 });
 
+/**
+ * New password from a reset link. Only length is checked here; complexity rules belong to
+ * the backend, whose field errors are shown on the field.
+ */
+export const resetPasswordFormSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "validation.passwordTooShort")
+      .max(128, "validation.passwordTooLong"),
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: "validation.passwordMismatch",
+    path: ["confirmPassword"],
+  });
+
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>;
+
+/** Body of the reset request: the token from the email link and the new password. */
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+}
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;

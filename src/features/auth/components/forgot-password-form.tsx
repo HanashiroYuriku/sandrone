@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeftIcon, MailIcon } from "lucide-react";
@@ -16,6 +17,14 @@ import { type ForgotPasswordFormValues, forgotPasswordFormSchema } from "@/featu
 import { applyServerErrors } from "@/lib/form";
 import { useTranslations } from "@/lib/i18n/react";
 
+/** Mock mode only: shows the reset link the email would contain (compiled out otherwise). */
+const DemoMailbox =
+  process.env.NEXT_PUBLIC_ENABLE_MOCK_API !== "false" &&
+  process.env.NEXT_PUBLIC_ENABLE_MOCK_API !== "0"
+    ? dynamic(() =>
+        import("@/features/auth/components/demo-mailbox").then((module) => module.DemoMailbox),
+      )
+    : null;
 export function ForgotPasswordForm() {
   const request = useForgotPassword();
   const { t } = useTranslations();
@@ -34,6 +43,7 @@ export function ForgotPasswordForm() {
             {t("auth.forgotPassword.sentDescription", { email: request.variables.email })}
           </AlertDescription>
         </Alert>
+        {DemoMailbox ? <DemoMailbox email={request.variables.email} /> : null}
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">
             <ArrowLeftIcon aria-hidden />

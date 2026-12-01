@@ -47,6 +47,7 @@ sandrone/
 ├── .github/workflows/ci.yml # Check, unit tests, both builds and end-to-end tests on every push
 ├── deploy/                  # Docker images (Node.js and nginx) and optional host config (IIS)
 ├── docs/
+│   ├── API-CONTRACT.md      # The HTTP contract a backend implements
 │   ├── ARCHITECTURE.md      # Design decisions and known pitfalls
 │   └── ROADMAP.md           # Phase status and planned work
 ├── e2e/                     # Playwright end-to-end tests (fixtures.ts + one spec per area)
@@ -109,15 +110,15 @@ Copy `.env.example` to `.env.local` and adjust the values:
 cp .env.example .env.local   # Windows (cmd): copy .env.example .env.local
 ```
 
-| Variable                        | Default                     | Description                                                            |
-| ------------------------------- | --------------------------- | ---------------------------------------------------------------------- |
-| `BUILD_OUTPUT`                  | `server`                    | Build mode: `server`, `standalone` or `export`                         |
-| `NEXT_PUBLIC_APP_URL`           | `http://localhost:3000`     | Public URL of the frontend                                             |
-| `NEXT_PUBLIC_API_BASE_URL`      | `http://localhost:8080/api` | Backend base URL (absolute URL or a same-origin path such as `/api`)   |
-| `NEXT_PUBLIC_AUTH_MODE`         | `bearer`                    | `bearer` (Authorization header) or `cookie` (`credentials: "include"`) |
-| `NEXT_PUBLIC_ENABLE_MOCK_API`   | `true`                      | Serve the reference features from the in-browser mock API              |
-| `NEXT_PUBLIC_MULTI_TENANT`      | `false`                     | Send the `X-Tenant-ID` header and show the tenant switcher             |
-| `NEXT_PUBLIC_DEFAULT_TENANT_ID` | —                           | Default tenant id                                                      |
+| Variable                        | Default                        | Description                                                             |
+| ------------------------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| `BUILD_OUTPUT`                  | `server`                       | Build mode: `server`, `standalone` or `export`                          |
+| `NEXT_PUBLIC_APP_URL`           | `http://localhost:3000`        | Public URL of the frontend                                              |
+| `NEXT_PUBLIC_API_BASE_URL`      | `http://localhost:8000/api/v1` | Backend base URL (absolute URL or a same-origin path such as `/api/v1`) |
+| `NEXT_PUBLIC_AUTH_MODE`         | `bearer`                       | `bearer` (Authorization header) or `cookie` (`credentials: "include"`)  |
+| `NEXT_PUBLIC_ENABLE_MOCK_API`   | `true`                         | Serve the reference features from the in-browser mock API               |
+| `NEXT_PUBLIC_MULTI_TENANT`      | `false`                        | Send the `X-Tenant-ID` header and show the tenant switcher              |
+| `NEXT_PUBLIC_DEFAULT_TENANT_ID` | —                              | Default tenant id                                                       |
 
 (Note: `NEXT_PUBLIC_*` values are inlined into the browser bundle at build time. They are public, so never put secrets in them.)
 
@@ -327,7 +328,7 @@ const query = useQuery(itemQueries.list(state.params)); // params → ?page=&pag
 const table = useDataTable({
   columns,
   data: query.data?.data ?? [],
-  rowCount: query.data?.meta.total ?? 0,
+  rowCount: query.data?.meta.totalRecords ?? 0,
   state,
   getRowId: (row) => row.id,
   enableRowSelection: true,
@@ -440,17 +441,19 @@ Then wire it into the app:
 
 1. Add a page under the right route group, e.g. `src/app/(dashboard)/orders/page.tsx`, wrapped in `<PermissionGuard permission="orders.read" fallback={<AccessDenied />}>`. Wrap components that read URL params (tables, sheets, filters) in `<Suspense>`.
 2. Add the menu entry, with an `access` rule, to `src/config/navigation.ts`. The sidebar, breadcrumbs, command palette and post-login redirect use it.
-3. Grant the new permissions (`orders.read`, `orders.create`, …) to roles on your backend, and to the demo users in `src/features/auth/mock-handlers.ts`.
+3. Grant the new permissions (`orders.read`, `orders.create`, …) to roles on your backend, and to the same roles in `src/config/roles.ts` (the demo users get them from there).
 
 Features may import each other's `api.ts`, `schemas.ts` and query keys (the kiosk invalidates `itemKeys` after a sale); `src/lib/` never imports from `src/features/`.
 
 ## Connecting a Real Backend
 
+The frontend speaks one contract, written down in **[docs/API-CONTRACT.md](docs/API-CONTRACT.md)**: the response envelope, error kinds, pagination, auth endpoints and the template's optional extensions. It is the contract of the ayaka reference backend; a backend that follows it needs no frontend changes.
+
 1. **Point the client at it:** set `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_ENABLE_MOCK_API=false`.
 2. **Pick the auth mode:** `NEXT_PUBLIC_AUTH_MODE=cookie` if the backend sets httpOnly session cookies (recommended; allow the frontend origin with credentials in its CORS settings), or `bearer` for tokens in the `Authorization` header.
-3. **Match the auth endpoints and payloads** in `src/features/auth/api.ts` and `schemas.ts` (`/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`). The user must carry `roles` and `permissions` (`resource.action` strings); if your backend only sends a role, map it with `resolveRolePermissions` from `src/lib/permissions.ts`. Point the links in your reset and verification emails at `/reset-password?token=…` and `/verify-email?token=…`.
-4. **Match the list convention** in `src/lib/list-query.ts` (page, page size, search, sort and filter params) and the response envelopes in `src/lib/schemas.ts` (`{ data, meta: { page, pageSize, total, pageCount } }`).
-5. **Match the error shape:** the client reads `message`, `code` and `errors` (`{ field: ["message"] }` or `[{ field, message }]`) from error bodies; adjust `normalizeErrorBody` in `src/lib/api-client.ts` if yours differs.
+3. **Roles to permissions:** the API sends one `role` per user; `src/config/roles.ts` says what each role may do in the UI. Keep it in step with the backend's own checks, or have the backend send `permissions` on the user, which then win.
+4. **Emails:** point the links in reset and verification emails at `/reset-password?token=…` and `/verify-email?token=…`.
+5. **A backend with another contract:** change it at the edges only: the auth endpoints in `src/features/auth/api.ts` and `schemas.ts` (`toAuthUser` maps the user), the list params in `src/lib/list-query.ts`, the envelope schemas in `src/lib/schemas.ts` and error parsing in `normalizeErrorBody` (`src/lib/api-client.ts`, which already accepts `errorField` maps and `errors` as a map or a `[{ field, message }]` list).
 6. **Multi-tenant:** set `NEXT_PUBLIC_MULTI_TENANT=true`; every request then sends `X-Tenant-ID` with the tenant chosen in the switcher.
 7. **Orders (kiosk):** `POST /orders` should honour the `Idempotency-Key` header (return the first order for a repeated key, so a retried or queued sale is never charged twice) and may accept `placedAt`, the time of a sale sent late from the offline queue.
 8. **Enforce access on the server.** The guards only shape the UI; every endpoint must check the caller's permissions itself, as the mock handlers do with `requireMockPermission`.

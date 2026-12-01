@@ -42,7 +42,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **`src/features/auth/`**
   - `schemas.ts`: Zod response and form schemas; every auth type is inferred from them.
   - `store.ts`: Zustand store (user, tokens, active tenant) persisted to localStorage; tokens only in bearer mode.
-  - `hooks.ts`: `useSession`, `useCan`, `useLogin`, `useLogout`, `useForgotPassword`, `useSwitchTenant`, `useCurrentUserSync` (re-reads `/auth/me`).
+  - `hooks.ts`: `useSession`, `useCan`, `useLogin`, `useLogout`, `useForgotPassword`, `useSwitchTenant`, `useCurrentUserSync` (re-reads `/users/me`).
   - `setup.ts`: plugs token injection, tenant header, refresh and session expiry into the API client.
   - `redirect.ts`: safe `?next=` handling (same-origin paths only).
   - `mock-handlers.ts`: demo accounts (admin, manager, cashier) for the mock API.
@@ -163,6 +163,16 @@ Found by a review of the finished template:
 - **`/verify-email?token=…`**: verifies on load (a query, deduplicated, so a one-time token is never spent twice) and shows the outcome; open to signed-in users too, so `GuestGuard` moved from the `(auth)` layout to the guest-only pages.
 - **Mock**: forgot-password "delivers" the reset link to a demo mailbox shown on the confirmation screen; reset tokens are single-use and expire after 30 minutes, and the new password works for the next sign-in; tokens starting with `mock-verify-` verify once. The mailbox is compiled out with the rest of the mock.
 - **Tests**: end-to-end for the whole reset journey (including the old password failing), refused and missing tokens, one-time verification, verification while signed in; both pages in the accessibility scan.
+
+## 16. The ayaka API contract (done)
+
+- **`docs/API-CONTRACT.md`**: the contract the frontend expects, taken from the ayaka backend (`feat/template-hardening`): envelope, error kinds, `errorField`, pagination `meta`, auth endpoints and bodies, CORS, plus the template's optional extensions (search/sort/filter params, `code`, `permissions` and `tenants` on the user, `X-Tenant-ID`, `Idempotency-Key`, the reference module endpoints) and a checklist for a new backend. Columbina is to be aligned to it.
+- **Types and schemas**: `ApiEnvelope`, `ApiStatus`, `PaginationMeta` (`totalRecords`, `totalPages`, `currentPage`, `pageSize`, `hasNext`, `hasPrevious`), `buildPaginationMeta`.
+- **Auth**: login → tokens, then `GET /users/me`; rotating refresh token kept after each refresh; logout revokes the refresh token; `logoutAll`, `changePassword`, `resendVerification`; ayaka paths for forgot/reset/verify (`newPassword` mapped onto the form's `password` field). The API user (`username`, `displayName`, one `role`) is mapped by `toAuthUser`, with permissions from `src/config/roles.ts`.
+- **API client**: error code from the envelope's `status` when there is no `code`.
+- **Mock API**: every handler answers with the envelope (`mockSuccess` / `mockError`); auth mock with rotating, revocable refresh tokens; demo users as API users.
+- **Default base URL** `http://localhost:8000/api/v1`.
+- **Tests**: the auth schemas against the mock (login, `/users/me`, rotation, logout revocation, wrong credentials), `toAuthUser`, envelopes, field renaming.
 
 ## Later (not scheduled)
 

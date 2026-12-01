@@ -90,7 +90,7 @@ order, and never use the status colors (`success`, `warning`, `destructive`) as 
 - **Session expiry.** A 401 triggers one refresh attempt (deduplicated by the API client); if it
   fails, `onSessionExpired` clears the store and does a full navigation to `/login?next=…`,
   which also drops every cached query.
-- **Permissions stay fresh.** `AuthGuard` re-reads `/auth/me` (5-minute stale time, refetch on
+- **Permissions stay fresh.** `AuthGuard` re-reads `/users/me` (5-minute stale time, refetch on
   focus), so roles changed on the server apply without signing in again.
 
 ### 11. Navigation config is the single source
@@ -130,7 +130,7 @@ backend parses requests with the same file. To match another backend (JSON:API
 ### 15. The table is server-side; selection is per view
 
 `useDataTable` sets `manualPagination`, `manualSorting` and `manualFiltering`: the backend
-does the work and returns one page plus `meta.total`. Row selection is cleared whenever page,
+does the work and returns one page plus `meta.totalRecords`. Row selection is cleared whenever page,
 sort, search or filters change, so bulk actions only touch rows the user can see. To export
 "everything that matches", fetch with the current params and a large page size (the items
 module does this, capped by `ITEM_EXPORT_LIMIT`) or add a backend export endpoint.
@@ -252,6 +252,27 @@ messages) are not translated.
 - **Security headers** are sent by Next.js in the server modes and by the host for static exports (`deploy/docker/nginx.conf`). A Content-Security-Policy depends on the project's API and asset domains, so the template doesn't guess one.
 - **Not indexed**: admin, ERP and kiosk apps sit behind a sign-in, so `noindex` metadata and a disallow-all `robots.txt` are the default.
 - **Errors are reported in one place** (`reportError`). Only what points at a bug or an outage is reported: render errors, 5xx, responses that broke their schema, non-API exceptions in queries and mutations, storage failures. Validation errors, 401/403/404 and offline are expected and stay out of the tracker.
+
+### 28. One API contract, the reference backend's
+
+The frontend follows one written contract, [API-CONTRACT.md](API-CONTRACT.md), taken from
+the ayaka backend rather than invented for the template: an envelope
+`{ status, message, data, meta, errorField, requestId }` on every response, ayaka's
+pagination `meta`, and its auth endpoints. Other backends (Columbina) are aligned to the
+same document, so one frontend fits all of them and the mock API is a faithful stand-in.
+
+- **Login returns tokens only**; the user comes from `GET /users/me`. `useLogin` stores the
+  tokens first so the API client sends them on that call, and clears them if it fails.
+- **Refresh tokens rotate**: the store keeps the pair from each refresh. Logout sends the
+  refresh token so the server revokes it.
+- **One role, mapped to permissions** in `src/config/roles.ts` by `toAuthUser`. The guards
+  still check permissions, not roles, so a backend that later sends `permissions` on the user
+  needs no UI change.
+- **Error code** is the envelope's `status` (`UNPROCESSABLE_ENTITY`…) unless the body adds a
+  finer `code`; field errors come from `errorField`. A form whose field names differ from the
+  request's maps them with `applyServerErrors(…, { rename })`.
+- Everything contract-specific sits at the edges (`features/*/api.ts`, `schemas.ts`,
+  `lib/schemas.ts`, `normalizeErrorBody`), so another contract is still a contained change.
 
 ## Known pitfalls
 

@@ -51,6 +51,23 @@ const screens: Screen[] = [
     },
   },
   {
+    name: "reset password with errors",
+    signedIn: false,
+    open: async (app, page) => {
+      await app.goto("/reset-password?token=mock-reset-unknown");
+      await page.getByRole("button", { name: "Set new password" }).click();
+      await expect(page.getByText("Use at least 8 characters.").first()).toBeVisible();
+    },
+  },
+  {
+    name: "email verified",
+    signedIn: false,
+    open: async (app, page) => {
+      await app.goto(`/verify-email?token=mock-verify-a11y-${Date.now()}`);
+      await expect(page.getByText("Email verified")).toBeVisible();
+    },
+  },
+  {
     name: "dashboard",
     signedIn: true,
     open: async (app, page) => {

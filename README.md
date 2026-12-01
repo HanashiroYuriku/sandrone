@@ -44,7 +44,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 ```text
 sandrone/
 ├── .github/workflows/ci.yml # Check, unit tests, both builds and end-to-end tests on every push
-├── deploy/                  # Optional host-specific config (e.g. iis/web.config for static export)
+├── deploy/                  # Docker images (Node.js and nginx) and optional host config (IIS)
 ├── docs/
 │   ├── ARCHITECTURE.md      # Design decisions and known pitfalls
 │   └── ROADMAP.md           # Phase status and planned work
@@ -152,14 +152,33 @@ Core template features run in **every** mode: auth/RBAC guards run on the client
 
 ### Deployment
 
-| Target                    | Steps                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Vercel / Next.js host** | Connect the repository; the platform runs `npm run build`. Set the `NEXT_PUBLIC_*` variables in its dashboard.                             |
-| **Node.js server**        | `npm run build`, then `npm start` (set the port with `PORT`).                                                                              |
-| **Docker / self-hosting** | `npm run build:standalone`, copy `.next/standalone` to the server, run `node server.js`.                                                   |
-| **Static hosting**        | `npm run build:export` (not a plain `next build`, see [ARCHITECTURE](docs/ARCHITECTURE.md#known-pitfalls)), upload the contents of `out/`. |
+| Target                     | Steps                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Vercel / Next.js host**  | Connect the repository; the platform runs `npm run build`. Set the `NEXT_PUBLIC_*` variables in its dashboard.                             |
+| **Node.js server**         | `npm run build`, then `npm start` (set the port with `PORT`).                                                                              |
+| **Docker**                 | `docker build -f deploy/docker/Dockerfile -t sandrone .` then `docker run -p 3000:3000 sandrone` (see [Docker](#docker)).                  |
+| **Self-hosting (Node.js)** | `npm run build:standalone`, copy `.next/standalone` to the server, run `node server.js`.                                                   |
+| **Static hosting**         | `npm run build:export` (not a plain `next build`, see [ARCHITECTURE](docs/ARCHITECTURE.md#known-pitfalls)), upload the contents of `out/`. |
 
-The [deploy/](deploy/) folder holds optional host-specific config, such as [deploy/iis/web.config](deploy/iis/web.config) (copy it into `out/` when hosting a static export on IIS). Delete the folder if you don't need it.
+The [deploy/](deploy/) folder holds optional host-specific config, such as [deploy/iis/web.config](deploy/iis/web.config) (copy it into `out/` when hosting a static export on IIS). Delete what you don't need.
+
+### Docker
+
+Two images, both built from the repository root:
+
+| Image          | Dockerfile                                                         | Serves                                                                | Port |
+| -------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- | ---- |
+| Node.js server | [deploy/docker/Dockerfile](deploy/docker/Dockerfile)               | the `standalone` build with `node server.js`                          | 3000 |
+| Static         | [deploy/docker/Dockerfile.static](deploy/docker/Dockerfile.static) | the static export with nginx ([nginx.conf](deploy/docker/nginx.conf)) | 8080 |
+
+```bash
+docker build -f deploy/docker/Dockerfile -t sandrone \
+  --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com \
+  --build-arg NEXT_PUBLIC_ENABLE_MOCK_API=false .
+docker run -p 3000:3000 sandrone
+```
+
+`NEXT_PUBLIC_*` values are inlined into the browser bundle at build time, so they are build arguments (`.env` files are kept out of the image by `.dockerignore`), and each environment needs its own image. Both images run as a non-root user and have a health check. CI builds both and smoke-tests them on every push.
 
 ## Scripts
 

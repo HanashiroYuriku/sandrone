@@ -200,6 +200,15 @@ must exist before `npm run test:e2e`; build the export first, since `next build`
 The mock data lives in page memory, so each test starts from the seed. A test that needs
 changed data on another page navigates with in-app links rather than `page.goto`.
 
+### 24. Container images per build mode
+
+The Node.js image runs the `standalone` output (about 26 MB of app files on
+`node:24-alpine`); the static image serves `out/` with nginx and has no Node.js at all.
+Since `NEXT_PUBLIC_*` values are inlined at build time, they are Docker build arguments
+and images are built per environment; promoting one image across environments would need
+runtime configuration (for example a `/config.json` fetched at startup), which the template
+leaves out to keep static exports simple.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -227,6 +236,8 @@ changed data on another page navigates with in-app links rather than `page.goto`
 - **Recharts inside a card**: give `ChartContainer` an explicit height class (`aspect-auto h-72`) that includes the axis labels, or the card grows a nested scrollbar. Set `isAnimationActive={false}` for data that refetches often.
 - **PDF fonts**: jsPDF's built-in Helvetica covers Latin scripts (Indonesian included) but not Arabic, CJK and others; embed a TTF with `doc.addFileToVFS` / `doc.addFont` for those. Intl output contains non-breaking and narrow spaces, which `formatExportValue` turns into plain spaces for the same reason.
 - **End-to-end tests on a laptop**: too many parallel browsers starve the CPU and tests time out at random. Local runs use 25% of the cores; CI uses 2 workers and 2 retries.
+- **Standalone servers listen on `localhost` by default.** In a container set `HOSTNAME=0.0.0.0` (the Dockerfile does), or the port is unreachable from outside.
+- **nginx and trailing slashes**: keep `absolute_redirect off`, or the `/items` → `/items/` redirect points at the container's internal port.
 - **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
 - **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
 - **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.

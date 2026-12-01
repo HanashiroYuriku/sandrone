@@ -13,6 +13,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 5. Reference features          | Done   |
 | 6. Automated tests & CI        | Done   |
 | 7. Excel & PDF export          | Done   |
+| 8. Docker images               | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -88,9 +89,16 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **`/items`**: the toolbar exports every matching row and the bulk action bar the selection, each as CSV, Excel or PDF; the PDF subtitle lists the search, filters and row count.
 - **Tests**: 11 unit tests (cell types, time zone, PDF table, sheet names, and real `.xlsx` and `.pdf` files generated in Node); the end-to-end export test downloads all three formats in both build modes.
 
+## 8. Docker images (done)
+
+- **`deploy/docker/Dockerfile`**: multi-stage Node.js image from the `standalone` build (`node:24-alpine`, dependencies cached by layer, non-root `node` user, port 3000, health check on `/login`).
+- **`deploy/docker/Dockerfile.static`** + **`nginx.conf`**: the static export on unprivileged nginx (port 8080): trailing-slash routing, the app's 404 page, a year of caching for hashed assets, no-cache for pages, gzip, basic security headers.
+- **`.dockerignore`**: no `node_modules`, build output, tests, docs or `.env` files in the build context. `NEXT_PUBLIC_*` values are build arguments.
+- **CI job `docker`**: builds both images, starts them and checks pages, the `/items` → `/items/` redirect, 404s and the non-root user.
+- Verified locally by running the standalone bundle the way the image does (`HOSTNAME=0.0.0.0`, `PORT`, `NODE_ENV=production`); Docker itself wasn't available on the development machine, so the images are first built by CI.
+
 ## Later (not scheduled)
 
 - Dashboard report export (KPIs and both charts' data as an Excel workbook or a PDF report), on top of `exportRows`.
-- `deploy/docker/Dockerfile` for the `standalone` build.
 - Offline queue for kiosk sales (the online indicator exists; orders would wait in IndexedDB).
 - i18n: UI strings are English, formats are `id-ID`.

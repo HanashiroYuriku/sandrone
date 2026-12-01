@@ -23,6 +23,7 @@ Every part of the template is plain, editable code owned by the developer: no fo
 - **State Management:** [Zustand](https://zustand.docs.pmnd.rs/) (client state), [nuqs](https://nuqs.dev/) (type-safe URL search params)
 - **Charts:** [Recharts](https://recharts.org/) (shadcn Charts pattern)
 - **Code Quality:** ESLint 9 (Next.js core-web-vitals + TypeScript), Prettier + Tailwind plugin
+- **Testing:** [Vitest](https://vitest.dev/) (unit), [Playwright](https://playwright.dev/) (end-to-end, against both server and static builds), GitHub Actions CI
 
 ## Core Features
 
@@ -36,17 +37,21 @@ Every part of the template is plain, editable code owned by the developer: no fo
 8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and CSV export.
 9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
 10. **Reference Modules:** A KPI dashboard with charts, an items CRUD module, and a touch kiosk with a cart and optimistic checkout, all running on the in-browser mock API so you can try every flow before a backend exists.
+11. **Tested in Every Build Mode:** Unit tests for the core library and an end-to-end suite that runs every user flow against both the server build and the static export, on every push.
 
 ## Project Structure
 
 ```text
 sandrone/
+├── .github/workflows/ci.yml # Check, unit tests, both builds and end-to-end tests on every push
 ├── deploy/                  # Optional host-specific config (e.g. iis/web.config for static export)
 ├── docs/
 │   ├── ARCHITECTURE.md      # Design decisions and known pitfalls
 │   └── ROADMAP.md           # Phase status and planned work
+├── e2e/                     # Playwright end-to-end tests (fixtures.ts + one spec per area)
 ├── scripts/
-│   └── build.mjs            # Cross-platform build for each BUILD_OUTPUT mode
+│   ├── build.mjs            # Cross-platform build for each BUILD_OUTPUT mode
+│   └── serve-export.mjs     # Local preview of the static export (also used by the e2e tests)
 ├── src/
 │   ├── app/                 # Routes. Layouts and pages are Server Components by default
 │   │   ├── (auth)/          # Minimal centered layout: /login, /forgot-password
@@ -164,7 +169,12 @@ The [deploy/](deploy/) folder holds optional host-specific config, such as [depl
 | `npm run build` → `npm start`                           | Build and run, using the `BUILD_OUTPUT` mode |
 | `npm run build:standalone` → `npm run start:standalone` | Self-contained server build                  |
 | `npm run build:export`                                  | Static export to `out/`                      |
-| `npm run check`                                         | Typecheck + lint + format check              |
+| `npm run start:export`                                  | Preview the static export locally            |
+| `npm run check`                                         | Typecheck + lint + format check + unit tests |
+| `npm test` / `npm run test:watch`                       | Unit tests (Vitest)                          |
+| `npm run test:coverage`                                 | Unit tests with a coverage report            |
+| `npm run test:e2e` / `npm run test:e2e:ui`              | End-to-end tests (Playwright)                |
+| `npm run test:e2e:edge`                                 | End-to-end tests in the installed Edge       |
 | `npm run typecheck`                                     | `next typegen` + `tsc --noEmit`              |
 | `npm run lint` / `npm run lint:fix`                     | ESLint                                       |
 | `npm run format` / `npm run format:check`               | Prettier                                     |
@@ -338,6 +348,22 @@ Features may import each other's `api.ts`, `schemas.ts` and query keys (the kios
 
 Each feature's endpoints live in its `api.ts`, and responses are validated by its Zod schemas, so a mismatch shows up as a clear `INVALID_RESPONSE` error instead of a broken screen.
 
+## Testing
+
+- **Unit tests (Vitest)** sit next to the code they test (`src/lib/api-client.test.ts`) and cover framework-free code: the API client, permissions, list query, forms, CSV export, pricing, schemas and the mock backend. They run in Node in about a second, as part of `npm run check`.
+- **End-to-end tests (Playwright)** in `e2e/` drive the real app in a browser against production builds, once for the `server` build and once for the static `export`, because core features must work in both. Every test also fails on any console error.
+
+```bash
+npx playwright install chromium        # once
+npm run build:export && npm run build  # both builds; the export first
+npm run test:e2e                       # both modes
+npm run test:e2e -- --project=export   # one mode
+```
+
+No download needed on Windows: `npm run test:e2e:edge` uses the installed Microsoft Edge (extra arguments work the same, e.g. `npm run test:e2e:edge -- --project=export`). For another installed browser, set `PW_CHANNEL` (e.g. `chrome`). The demo data resets with every page load, so tests that need changed data (a sale reaching the dashboard) move between pages with in-app links, not `page.goto`.
+
+**CI** (`.github/workflows/ci.yml`) runs all of it on every push to `master` and on pull requests, and uploads the Playwright report when a test fails.
+
 ## Development Protocol
 
 - **Server Components by default.** Push `"use client"` down to the interactive leaf components.
@@ -352,15 +378,18 @@ Each feature's endpoints live in its `api.ts`, and responses are validated by it
 Before committing and pushing, run the verification suite locally:
 
 ```bash
-# 1. Typecheck, lint and check formatting
+# 1. Typecheck, lint, check formatting and run the unit tests
 npm run check
 
-# 2. Verify the server build
+# 2. Build both modes (the export first: the server build must be the last one)
+npm run build:export
 npm run build
 
-# 3. Verify the static export still builds
-npm run build:export
+# 3. Run the end-to-end tests against both builds
+npm run test:e2e
 ```
+
+CI runs the same steps, so a push that passes locally passes there.
 
 ## Credits & Acknowledgements
 

@@ -184,6 +184,17 @@ Client-side navigation keeps it, so a kiosk sale or a new item shows up on other
 full reload restores the seed. Seeds use `createRandom` with a fixed seed, and the order
 history is generated relative to today, so the dashboard always has recent data.
 
+### 23. Tests: units in Node, flows against real builds
+
+Unit tests cover framework-free code only (no DOM, no React), so they stay fast and run in
+`npm run check`. Components are tested through the end-to-end suite instead, which drives
+production builds in a real browser, once per build mode (`server` and `export`), because
+"core features run in every build mode" is a rule worth enforcing automatically. Both builds
+must exist before `npm run test:e2e`; build the export first, since `next build` reuses `.next/`.
+
+The mock data lives in page memory, so each test starts from the seed. A test that needs
+changed data on another page navigates with in-app links rather than `page.goto`.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -209,6 +220,9 @@ history is generated relative to today, so the dashboard always has recent data.
 - **`src/components/ui/checkbox.tsx` was edited** to show a minus icon when indeterminate (select-all with some rows selected). Re-apply after a `shadcn add checkbox --overwrite`.
 - **`crypto.randomUUID()` only exists in secure contexts** (HTTPS and `localhost`). A static export opened over plain HTTP on a LAN address would crash on it; the mocks build ids from `Date.now()` instead.
 - **Recharts inside a card**: give `ChartContainer` an explicit height class (`aspect-auto h-72`) that includes the axis labels, or the card grows a nested scrollbar. Set `isAnimationActive={false}` for data that refetches often.
+- **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
+- **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
+- **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.
 - **cmdk owns `aria-selected`** on `CommandItem` (it marks the highlighted item). Multi-select lists such as the faceted filter show their checked state with an icon and screen-reader text instead.
 - **React Compiler lint rules** (`eslint-plugin-react-hooks` 7): `useReactTable` triggers `react-hooks/incompatible-library` (disabled on that line in `use-data-table.ts`), and returning a function with properties attached by `Object.assign` trips `react-hooks/refs`. Return a plain object instead, as `useDebouncedCallback` does.
 - **`src/hooks/use-mobile.ts` was rewritten** on `useSyncExternalStore` (via `useMediaQuery`). If the

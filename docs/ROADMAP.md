@@ -1,8 +1,8 @@
 # Roadmap
 
-Sandrone is built in five phases. Each phase ends with `npm run check`, `npm run build` and
-`npm run build:export` passing before the next one starts. Design decisions behind the
-finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
+Sandrone was built in five phases, followed by follow-up work picked from the list at the
+end. Every step ends with `npm run check`, both builds and the end-to-end suite passing.
+Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 | Phase                          | Status |
 | ------------------------------ | ------ |
@@ -11,6 +11,7 @@ finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 | 3. Layout shells & RBAC guards | Done   |
 | 4. DataTable engine & forms    | Done   |
 | 5. Reference features          | Done   |
+| 6. Automated tests & CI        | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -71,11 +72,16 @@ finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 - **README**: adding a feature module, connecting a real backend, charts.
 - **Verified** in a browser against `export` and `server` builds: create (client and server validation), edit, deep link, delete, bulk delete, cashier permissions, kiosk cart and totals, checkout and its rollback, dashboard ranges, table views and kiosk sales reaching the dashboard; phases 3 and 4 re-run without regressions.
 
+## 6. Automated tests & CI (done)
+
+- **Vitest** (`vitest.config.mts`, `npm test`): 66 unit tests next to the code, for `api-client` (URL and body building, auth and tenant headers, error normalization, timeouts, aborts, single refresh for concurrent 401s, interceptors), `permissions`, `list-query`, `form`, `export`, `query-client` retry policy, kiosk `pricing`, the item form schema and `createMockFetch`. Part of `npm run check`.
+- **Playwright** (`playwright.config.ts`, `e2e/`, `npm run test:e2e`): 35 tests run against both the `server` build and the static `export` (70 runs): auth and redirects, permissions, shell (command palette, sidebar, theme, 404, mobile drawer, kiosk shell), items table URL state and CSV exports, item CRUD, kiosk cart, checkout and rollback, dashboard. Each test fails on any console error.
+- **`scripts/serve-export.mjs`** (`npm run start:export`): zero-dependency local preview of the static export, also used by the end-to-end tests.
+- **GitHub Actions** (`.github/workflows/ci.yml`): check, unit tests, both builds and the end-to-end suite on every push to `master` and on pull requests; the Playwright report is uploaded as an artifact.
+
 ## Later (not scheduled)
 
-- Excel (.xlsx) export through a library such as `exceljs` (the export button already has the slot).
+- **Excel and PDF export** for tables and reports: `.xlsx` through a library such as `exceljs`, PDF through a client-side generator so it also works in static exports. The export button already takes several formats.
+- `deploy/docker/Dockerfile` for the `standalone` build.
 - Offline queue for kiosk sales (the online indicator exists; orders would wait in IndexedDB).
 - i18n: UI strings are English, formats are `id-ID`.
-
-- Vitest suite for `api-client` and `permissions`, and a Playwright suite for the auth/RBAC flows verified in phase 3.
-- `deploy/docker/Dockerfile` for the `standalone` build.

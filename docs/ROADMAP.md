@@ -4,13 +4,13 @@ Sandrone is built in five phases. Each phase ends with `npm run check`, `npm run
 `npm run build:export` passing before the next one starts. Design decisions behind the
 finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Phase                          | Status  |
-| ------------------------------ | ------- |
-| 1. Foundation                  | Done    |
-| 2. Core library & UI kit       | Done    |
-| 3. Layout shells & RBAC guards | Done    |
-| 4. DataTable engine & forms    | Next    |
-| 5. Reference features          | Planned |
+| Phase                          | Status |
+| ------------------------------ | ------ |
+| 1. Foundation                  | Done   |
+| 2. Core library & UI kit       | Done   |
+| 3. Layout shells & RBAC guards | Done   |
+| 4. DataTable engine & forms    | Done   |
+| 5. Reference features          | Next   |
 
 ## Phase 1 — Foundation (done)
 
@@ -48,20 +48,25 @@ finished phases are recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Shared hooks**: `usePersistedState`, `useOnlineStatus`, `useNow`, `useFullscreen`, `useIsApplePlatform`.
 - **Verified** with a browser run against both `export` and `server` builds: redirects, login errors, `?next=` and open-redirect protection, per-role menus, access denied, command palette, kiosk, sign out, sidebar persistence, theme, 404, mobile drawer, and no console errors.
 
-## Phase 4 — DataTable engine & forms (next)
+## Phase 4 — DataTable engine & forms (done)
 
-- **`src/components/data-table/`** on `@tanstack/react-table` + `nuqs`:
-  - Server-side pagination, sorting, debounced search and multi-select faceted filters, all synced to URL query params.
-  - Column visibility toggle, row selection with a bulk action bar, empty state, loading skeleton.
-  - Export slot/hook for CSV/Excel triggers.
-- **`src/components/shared/`**: `ConfirmDialog`, `EmptyState`, `PageHeader`, `StatCard`, form field wrappers.
-- **Form pattern**: React Hook Form + Zod schema shared with the API payload type; submit disabled while pending; `ApiError.fieldErrors` mapped onto form fields.
+- **`src/components/data-table/`** on `@tanstack/react-table` v8 + `nuqs`:
+  - `useDataTableState`: page, page size, sort, search and multi-select filters in the URL (`?page=2&perPage=20&sort=-price&q=kopi&status=active,draft`); defaults stay out of the URL; changing search, filters, sort or page size returns to page 1; optional param prefix for two tables on one page.
+  - `useDataTable`: server-side (`manual*`) table bound to that state; local column visibility and row selection (cleared when the visible rows change); jumps to the last page when the URL points past it.
+  - `DataTable` (loading skeleton, refetch dimming, empty, no-results and error-with-retry states, `aria-sort`), `DataTableToolbar` (debounced search with Enter/Escape, faceted filters from column `meta.filterOptions`, reset, view options), `DataTableColumnHeader`, `DataTableFacetedFilter`, `DataTableViewOptions`, `DataTablePagination`, `DataTableActionBar`, `DataTableExportButton`, `DataTableSkeleton`, `getSelectColumn`.
+- **`src/components/shared/`**: `PageHeader`, `EmptyState`, `ErrorState`, `StatCard` (trend with direction-aware color), `ConfirmDialog` (stays open with a spinner until an async confirm settles).
+- **`src/components/form/`**: `FormField` plus `FormInputField`, `FormNumberField`, `FormTextareaField`, `FormSelectField`, `FormSwitchField`, `FormCheckboxField`; `FormRootError`; `SubmitButton`.
+- **`src/lib/`**: `list-query.ts` (one query-string convention for list endpoints, plus the parser for mocks), `form.ts` (`applyServerErrors`), `export.ts` (`toCsv`, `exportCsv`, `downloadBlob`), `schemas.ts` (`paginatedSchema`, `dataSchema`). `ListParams` gained `filters`.
+- **Hook**: `useDebouncedCallback` (with `cancel` and `flush`).
+- **`/items` list** (pulled forward from phase 5 to exercise the engine): `src/features/items/` schemas, API + query keys, 128 seeded mock items with search/filter/sort/paging and a permission check (`requireMockPermission` in the auth mock), columns, CSV export of all matching rows or of the selection.
+- Login and forgot-password forms moved to the field wrappers and `applyServerErrors`. `/dashboard` uses `PageHeader` and `EmptyState`. The `Checkbox` primitive shows a minus sign when indeterminate.
+- **Verified** in a browser against `export` and `server` builds: URL sync, debounce, filters, reload, reset, sort, page size, column visibility, selection, both CSV exports, out-of-range page, empty results, form errors; phase 3 flows re-run without regressions.
 
-## Phase 5 — Reference features (planned)
+## Phase 5 — Reference features (next)
 
-- **Mock handlers** for items, dashboard metrics and kiosk products, registered in `src/mocks/index.ts` (the mock backend itself exists since phase 3). Protect them with `getMockUser()` from the auth mock.
+- **Mock handlers** for item create/update/delete, dashboard metrics and kiosk products, registered in `src/mocks/index.ts`. Protect them with `requireMockPermission()` from the auth mock.
 - **`/dashboard`**: KPI stat cards + responsive Recharts area/bar charts (shadcn Charts pattern).
-- **`/items`** (`src/features/items/`): full CRUD on the DataTable, URL-synced filters, Sheet/Dialog create-edit form, `ConfirmDialog` delete with Sonner feedback, query-key factory.
+- **`/items`** (`src/features/items/`, list done in phase 4): Sheet/Dialog create-edit form on the form wrappers, row actions menu, `ConfirmDialog` delete (single and bulk) with Sonner feedback, cache invalidation through `itemKeys`.
 - **`/kiosk`** (`src/features/kiosk/`): touch-friendly product grid, Zustand cart (add, increment, decrement, clear), responsive order summary, optimistic checkout.
 - **README**: how to add a feature module and how to connect a real backend.
 

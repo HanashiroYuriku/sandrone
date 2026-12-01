@@ -9,7 +9,7 @@ Sandrone is a frontend base template built on Next.js (App Router) and TypeScrip
 
 Every part of the template is plain, editable code owned by the developer: no forced SDK, no black-box abstractions.
 
-> **Status:** in development, phase 3 of 5 complete. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** in development, phase 4 of 5 complete. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Technical Specifications
 
@@ -33,6 +33,8 @@ Every part of the template is plain, editable code owned by the developer: no fo
 5. **Validated Environment:** All environment variables are parsed with Zod at build time; an invalid value fails the build.
 6. **Design Tokens:** A neutral light/dark palette, status colors, a colorblind-safe chart palette, and density (`data-density`) and touch (`data-touch`) modes for ERP tables and kiosk screens.
 7. **Query Conventions:** Toast feedback through typed React Query `meta`, and no retries for client errors (4xx) or mutations.
+8. **Server-Side DataTable:** Pagination, sorting, debounced search and multi-select filters kept in the URL (bookmarkable, back-button friendly), column visibility, row selection with a bulk action bar, and CSV export.
+9. **Form Pattern:** One Zod schema for form state and request payload, field wrappers for React Hook Form, server validation errors mapped back onto the fields.
 
 ## Project Structure
 
@@ -55,17 +57,18 @@ sandrone/
 │   │   └── page.tsx         # Sends "/" to the user's first allowed page, or to login
 │   ├── components/
 │   │   ├── ui/              # shadcn/ui primitives (edit them directly)
-│   │   ├── data-table/      # [Phase 4] TanStack Table engine with URL sync
+│   │   ├── data-table/      # TanStack Table engine: URL state, toolbar, filters, pagination, export
+│   │   ├── form/            # React Hook Form field wrappers, FormRootError, SubmitButton
 │   │   ├── layout/          # Dashboard/kiosk shells, sidebar, topbar, command palette
 │   │   ├── guards/          # AuthGuard, GuestGuard, PermissionGuard, AccessDenied
-│   │   └── shared/          # [Phase 4] ConfirmDialog, EmptyState, PageHeader, StatCard
+│   │   └── shared/          # ConfirmDialog, EmptyState, ErrorState, PageHeader, StatCard
 │   ├── config/              # env.ts (Zod-validated env), site.ts, navigation.ts (menu + access rules)
 │   ├── features/
 │   │   ├── auth/            # Session store, login/logout hooks, API, schemas, forms, mock handlers
-│   │   ├── items/           # [Phase 5] Reference CRUD module
+│   │   ├── items/           # Reference module: list (done); create/edit/delete in phase 5
 │   │   └── kiosk/           # [Phase 5] Reference kiosk/POS module
 │   ├── hooks/               # useDebounce, useMediaQuery, useKeyboardShortcut, usePersistedState, ...
-│   ├── lib/                 # api-client, permissions, query-client, utils
+│   ├── lib/                 # api-client, permissions, query-client, list-query, form, export, schemas, utils
 │   ├── mocks/               # In-browser mock backend used when NEXT_PUBLIC_ENABLE_MOCK_API=true
 │   ├── providers/           # AppProviders: theme, nuqs, React Query, tooltips, toaster, API setup
 │   └── types/               # Shared API contracts: PaginatedResponse<T>, ListParams, ...
@@ -238,6 +241,57 @@ useMutation({
   meta: { successMessage: "Item saved", errorMessage: "Could not save the item" },
 });
 ```
+
+### Data Tables
+
+A list page is three hooks and one component. State (page, page size, sort, search, filters) lives in the URL, e.g. `/items?page=2&sort=-price&q=kopi&status=active,draft`:
+
+```tsx
+const state = useDataTableState({
+  filterKeys: ["status"],
+  defaultSort: [{ id: "updatedAt", desc: true }],
+});
+const query = useQuery(itemQueries.list(state.params)); // params → ?page=&pageSize=&search=&sort=&status=
+const table = useDataTable({
+  columns,
+  data: query.data?.data ?? [],
+  rowCount: query.data?.meta.total ?? 0,
+  state,
+  getRowId: (row) => row.id,
+  enableRowSelection: true,
+});
+
+<DataTable
+  table={table}
+  isLoading={query.isPending}
+  isFetching={query.isFetching}
+  toolbar={<DataTableToolbar table={table} state={state} />}
+  actionBar={
+    <DataTableActionBar table={table}>{(rows) => <BulkActions rows={rows} />}</DataTableActionBar>
+  }
+/>;
+```
+
+Columns opt in through `meta`: `label` (menus), `filterOptions` (turns the column into a faceted filter) and `className` (e.g. `text-right`). The query-string convention lives in `src/lib/list-query.ts`; change it there to match your backend. See `src/features/items/` for a full example, including CSV export with `exportCsv` from `@/lib/export`.
+
+### Forms
+
+The Zod schema types the form and the request payload. `applyServerErrors` puts the backend's field errors on the fields and anything else in `FormRootError`:
+
+```tsx
+const form = useForm<ItemFormValues>({ resolver: zodResolver(itemFormSchema), defaultValues });
+const onSubmit = (values: ItemFormValues) =>
+  save.mutate(values, { onError: (error) => applyServerErrors(error, form.setError) });
+
+<form onSubmit={form.handleSubmit(onSubmit)}>
+  <FormRootError errors={form.formState.errors} />
+  <FormInputField control={form.control} name="name" label="Name" disabled={save.isPending} />
+  <FormNumberField control={form.control} name="price" label="Price" disabled={save.isPending} />
+  <SubmitButton pending={save.isPending}>Save</SubmitButton>
+</form>;
+```
+
+Destructive actions go through `ConfirmDialog`: pass `onConfirm={() => remove.mutateAsync(id)}` and it stays open with a spinner until the request settles.
 
 ### Density and Touch Modes
 

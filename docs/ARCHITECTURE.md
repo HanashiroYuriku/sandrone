@@ -111,6 +111,45 @@ default during prerender and hydration, then switch to the stored value. A user 
 the sidebar briefly sees it expanded on a full page load. Reading the cookie on the server
 would avoid that, but only in `server` mode, so the template accepts the flash.
 
+### 14. List state lives in the URL
+
+`useDataTableState` keeps page, page size, sort, search and filters in query params through
+`nuqs`, so a filtered view can be bookmarked, shared and restored with the back button. URL
+updates are shallow (`history: "replace"` by default), so they work in every build mode.
+Defaults are left out of the URL. Pages that read search params must render the table inside
+`<Suspense>`, or the static prerender fails.
+
+The wire format for list endpoints is defined once in `src/lib/list-query.ts`
+(`?page=1&pageSize=10&search=…&sort=-updatedAt,name&status=active,draft`), and the mock
+backend parses requests with the same file. To match another backend (JSON:API
+`filter[status]`, `sort_by`/`order`, 0-based pages…), change `toListQuery` there.
+
+### 15. The table is server-side; selection is per view
+
+`useDataTable` sets `manualPagination`, `manualSorting` and `manualFiltering`: the backend
+does the work and returns one page plus `meta.total`. Row selection is cleared whenever page,
+sort, search or filters change, so bulk actions only touch rows the user can see. To export
+"everything that matches", fetch with the current params and a large page size (the items
+module does this, capped by `ITEM_EXPORT_LIMIT`) or add a backend export endpoint.
+
+The search box debounces the URL write (`useDebouncedCallback`) rather than the value, so the
+request key and the URL change together and a reset cancels any pending write.
+
+### 16. One form pattern
+
+- One Zod schema types the form values and the request payload.
+- Field wrappers (`src/components/form/`) handle the label, `aria-invalid`, `aria-describedby`, the description and the error message.
+- `disabled` goes on the control, not on the `Controller`: React Hook Form drops disabled fields from submitted values.
+- `applyServerErrors` maps `ApiError.fieldErrors` onto fields (focusing the first one). Everything else goes to `errors.root.server`, rendered by `FormRootError`; RHF clears root errors on the next `handleSubmit`.
+- `SubmitButton` is disabled while the mutation is pending, so a double click can't submit twice.
+
+### 17. CSV export on the client
+
+`src/lib/export.ts` builds RFC 4180 CSV (CRLF, quoting) with a UTF-8 BOM so Excel reads
+non-ASCII text, and prefixes cells that start with `= + - @` to stop formula injection.
+It runs in the browser, so it works with a static export. Excel files need a library (for
+example `exceljs`); `DataTableExportButton` already accepts an `"xlsx"` format slot.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -133,6 +172,9 @@ would avoid that, but only in `server` mode, so the template accepts the flash.
   - It stops at an overwrite prompt when run non-interactively. Use `--overwrite` only for files that may be replaced.
   - Don't overwrite `src/components/ui/sonner.tsx`; the generated version uses old icon names.
   - It has downgraded `recharts` in `package.json` before. Review the `package.json` diff after every `shadcn add`.
+- **`src/components/ui/checkbox.tsx` was edited** to show a minus icon when indeterminate (select-all with some rows selected). Re-apply after a `shadcn add checkbox --overwrite`.
+- **cmdk owns `aria-selected`** on `CommandItem` (it marks the highlighted item). Multi-select lists such as the faceted filter show their checked state with an icon and screen-reader text instead.
+- **React Compiler lint rules** (`eslint-plugin-react-hooks` 7): `useReactTable` triggers `react-hooks/incompatible-library` (disabled on that line in `use-data-table.ts`), and returning a function with properties attached by `Object.assign` trips `react-hooks/refs`. Return a plain object instead, as `useDebouncedCallback` does.
 - **`src/hooks/use-mobile.ts` was rewritten** on `useSyncExternalStore` (via `useMediaQuery`). If the
   shadcn CLI overwrites it, restore this version: the generated one calls `setState` inside an effect.
 - **Next.js 16 changes**: `middleware` is now `proxy`; `next lint` is gone (use `eslint`);

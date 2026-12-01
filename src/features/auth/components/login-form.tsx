@@ -16,13 +16,24 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { env } from "@/config/env";
-import { DemoAccounts } from "@/features/auth/components/demo-accounts";
+import dynamic from "next/dynamic";
+
 import { useLogin } from "@/features/auth/hooks";
 import { type LoginFormValues, loginFormSchema } from "@/features/auth/schemas";
 import { applyServerErrors, SERVER_ERROR_KEY } from "@/lib/form";
 import { useTranslations } from "@/lib/i18n/react";
 
+/**
+ * Demo account shortcuts. The inline literal test (see MOCK_API_ENABLED in config/env.ts)
+ * removes them, and the demo users list, from builds with the mock API off.
+ */
+const DemoAccounts =
+  process.env.NEXT_PUBLIC_ENABLE_MOCK_API !== "false" &&
+  process.env.NEXT_PUBLIC_ENABLE_MOCK_API !== "0"
+    ? dynamic(() =>
+        import("@/features/auth/components/demo-accounts").then((module) => module.DemoAccounts),
+      )
+    : null;
 export function LoginForm() {
   const login = useLogin();
   const [showPassword, setShowPassword] = useState(false);
@@ -119,7 +130,7 @@ export function LoginForm() {
         </FieldGroup>
       </form>
 
-      {env.NEXT_PUBLIC_ENABLE_MOCK_API ? (
+      {DemoAccounts ? (
         <DemoAccounts
           disabled={busy}
           onPick={(values) => {

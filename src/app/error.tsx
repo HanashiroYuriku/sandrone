@@ -14,6 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { useTranslations } from "@/lib/i18n/react";
+import { reportError } from "@/lib/report-error";
 
 interface ErrorPageProps {
   /** Errors thrown in Client Components may be any value, not only `Error`. */
@@ -33,8 +34,7 @@ function getDigest(error: unknown): string | undefined {
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
   const { t } = useTranslations();
   useEffect(() => {
-    // Hook your error reporting (Sentry, Datadog, …) in here.
-    console.error(error);
+    reportError(error, { boundary: "route", digest: getDigest(error) });
   }, [error]);
 
   const digest = getDigest(error);

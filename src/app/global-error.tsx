@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { LOCALE_INFO } from "@/lib/i18n/config";
 import { useTranslations } from "@/lib/i18n/react";
+import { reportError } from "@/lib/report-error";
 
 import "./globals.css";
 
@@ -20,7 +21,7 @@ interface GlobalErrorProps {
 export default function GlobalError({ error, retry }: GlobalErrorProps) {
   const { t, locale } = useTranslations();
   useEffect(() => {
-    console.error(error);
+    reportError(error, { boundary: "global" });
   }, [error]);
 
   return (

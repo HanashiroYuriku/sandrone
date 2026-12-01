@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient, isServer } from "@tanstack/reac
 import { toast } from "sonner";
 
 import { ApiError, getErrorMessage } from "@/lib/api-client";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Typed `meta` for queries and mutations. Set a message and the cache shows the
@@ -50,11 +51,19 @@ export function makeQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        // API errors are reported once, by the API client (see api-setup.ts). Anything
+        // else thrown by a query is a bug worth knowing about.
+        if (!ApiError.is(error)) reportError(error, { source: "query", queryKey: query.queryKey });
         const title = query.meta?.errorMessage;
         if (title) notifyError(title, error);
       },
     }),
     mutationCache: new MutationCache({
+      onSettled: (_data, error, _variables, _context, mutation) => {
+        if (error && !ApiError.is(error)) {
+          reportError(error, { source: "mutation", mutationKey: mutation.options.mutationKey });
+        }
+      },
       onSuccess: (_data, _variables, _context, mutation) => {
         const message = mutation.meta?.successMessage;
         if (message) toast.success(message);

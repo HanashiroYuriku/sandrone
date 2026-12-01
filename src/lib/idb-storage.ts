@@ -1,5 +1,7 @@
 import type { StateStorage } from "zustand/middleware";
 
+import { reportError } from "@/lib/report-error";
+
 /**
  * A Zustand `persist` storage backed by IndexedDB, for state that must survive reloads,
  * closed tabs and full disks better than localStorage does (e.g. unsent kiosk orders).
@@ -55,7 +57,7 @@ export function createIdbStorage(databaseName: string = DEFAULT_DB): StateStorag
         const value = await run<unknown>("readonly", (store) => store.get(name));
         if (value !== undefined) return typeof value === "string" ? value : null;
       } catch (error) {
-        console.error("[idb-storage] read failed, using memory", error);
+        reportError(error, { source: "idb-storage", action: "read", key: name });
       }
       return memory.get(name) ?? null;
     },
@@ -64,7 +66,7 @@ export function createIdbStorage(databaseName: string = DEFAULT_DB): StateStorag
       try {
         await run("readwrite", (store) => store.put(value, name));
       } catch (error) {
-        console.error("[idb-storage] write failed, kept in memory only", error);
+        reportError(error, { source: "idb-storage", action: "write", key: name });
       }
     },
     async removeItem(name) {
@@ -72,7 +74,7 @@ export function createIdbStorage(databaseName: string = DEFAULT_DB): StateStorag
       try {
         await run("readwrite", (store) => store.delete(name));
       } catch (error) {
-        console.error("[idb-storage] delete failed", error);
+        reportError(error, { source: "idb-storage", action: "delete", key: name });
       }
     },
   };

@@ -65,3 +65,13 @@ export const env: Readonly<Env> = Object.freeze(parsed.data);
 
 export const isDevelopment = env.NODE_ENV === "development";
 export const isProduction = env.NODE_ENV === "production";
+
+/**
+ * Whether the in-browser mock API is on. Same rule as the schema: on unless "false"/"0".
+ *
+ * To keep the mock out of production bundles, code that loads it must repeat this test
+ * inline (`process.env.NEXT_PUBLIC_ENABLE_MOCK_API !== "false" && … !== "0"`): Next.js
+ * inlines the literal value, the minifier folds the comparison and drops the branch with
+ * its `import()`. Through an imported constant like this one, it doesn't.
+ */
+export const MOCK_API_ENABLED = env.NEXT_PUBLIC_ENABLE_MOCK_API;

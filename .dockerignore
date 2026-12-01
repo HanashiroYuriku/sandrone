@@ -1,0 +1,24 @@
+# Keep the build context small and free of local state and secrets.
+.git
+.github
+node_modules
+.next
+out
+build
+coverage
+test-results
+playwright-report
+blob-report
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# Environment files: pass NEXT_PUBLIC_* values as --build-arg instead.
+.env*
+!.env.example
+
+# Not needed to build the app.
+e2e
+docs
+deploy/iis
+*.md

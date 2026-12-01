@@ -3,13 +3,8 @@ import { ChartColumnIcon } from "lucide-react";
 
 import { AccessDenied } from "@/components/guards/access-denied";
 import { PermissionGuard } from "@/components/guards/permission-guard";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -18,21 +13,13 @@ export const metadata: Metadata = {
 export default function DashboardPage() {
   return (
     <PermissionGuard permission="dashboard.read" fallback={<AccessDenied />}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Key figures for your business at a glance.</p>
-      </div>
-      <Empty className="border border-dashed">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ChartColumnIcon />
-          </EmptyMedia>
-          <EmptyTitle>No metrics yet</EmptyTitle>
-          <EmptyDescription>
-            KPI cards and charts show up here once data is available.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <PageHeader title="Dashboard" description="Key figures for your business at a glance." />
+      <EmptyState
+        variant="bordered"
+        icon={ChartColumnIcon}
+        title="No metrics yet"
+        description="KPI cards and charts show up here once data is available."
+      />
     </PermissionGuard>
   );
 }

@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftIcon, CircleExclamationPointIcon, MailIcon } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { ArrowLeftIcon, MailIcon } from "lucide-react";
+import { useForm } from "react-hook-form";
 
+import { FormInputField } from "@/components/form/form-fields";
+import { FormRootError } from "@/components/form/form-root-error";
+import { SubmitButton } from "@/components/form/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldGroup } from "@/components/ui/field";
 import { useForgotPassword } from "@/features/auth/hooks";
 import { type ForgotPasswordFormValues, forgotPasswordFormSchema } from "@/features/auth/schemas";
-import { getErrorMessage } from "@/lib/api-client";
+import { applyServerErrors } from "@/lib/form";
 
 export function ForgotPasswordForm() {
   const request = useForgotPassword();
@@ -41,43 +43,34 @@ export function ForgotPasswordForm() {
     );
   }
 
-  return (
-    <form noValidate onSubmit={form.handleSubmit((values) => request.mutate(values))}>
-      <FieldGroup>
-        {request.isError ? (
-          <Alert variant="destructive">
-            <CircleExclamationPointIcon />
-            <AlertDescription>{getErrorMessage(request.error)}</AlertDescription>
-          </Alert>
-        ) : null}
+  function onSubmit(values: ForgotPasswordFormValues) {
+    request.mutate(values, {
+      onError: (error) => applyServerErrors(error, form.setError, { fields: ["email"] }),
+    });
+  }
 
-        <Controller
-          name="email"
+  return (
+    <form noValidate onSubmit={form.handleSubmit(onSubmit)} aria-busy={request.isPending}>
+      <FieldGroup>
+        <FormRootError errors={form.formState.errors} />
+
+        <FormInputField
           control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="forgot-email">Email</FieldLabel>
-              <Input
-                {...field}
-                id="forgot-email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                autoFocus
-                disabled={request.isPending}
-                aria-invalid={fieldState.invalid}
-              />
-              <FieldDescription>
-                We&apos;ll email you a link to choose a new password.
-              </FieldDescription>
-              {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-            </Field>
-          )}
+          name="email"
+          label="Email"
+          description="We'll email you a link to choose a new password."
+          disabled={request.isPending}
+          inputProps={{ type: "email", autoComplete: "email", inputMode: "email", autoFocus: true }}
         />
 
-        <Button type="submit" size="lg" className="w-full" disabled={request.isPending}>
-          {request.isPending ? "Sending…" : "Send reset link"}
-        </Button>
+        <SubmitButton
+          size="lg"
+          className="w-full"
+          pending={request.isPending}
+          pendingLabel="Sending…"
+        >
+          Send reset link
+        </SubmitButton>
         <Button asChild variant="ghost" className="w-full">
           <Link href="/login">
             <ArrowLeftIcon aria-hidden />

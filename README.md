@@ -139,6 +139,46 @@ Open `http://localhost:3000`. With the mock API on (the default), sign in with o
 
 The mock data (128 items and about 200 days of sales) lives in the browser tab's memory: create, edit, delete and kiosk sales show up across pages, and a full page reload brings back the original data. Set `NEXT_PUBLIC_ENABLE_MOCK_API=false` to use your real backend instead (see [Connecting a Real Backend](#connecting-a-real-backend)).
 
+## Starting a New Project
+
+Sandrone is meant to be copied and made your own. A checklist for turning it into a real project:
+
+**1. Identity**
+
+- `package.json`: `name`, `description`, `author`, `version`.
+- `src/config/site.ts`: name, description, default language, currency, time zone.
+- `src/components/layout/brand.tsx`: logo and name in the sidebar, sign-in page and kiosk.
+- `LICENSE`, and this README (keep or replace the Credits section).
+
+**2. Backend**
+
+- Copy `.env.example` to `.env.local`; set `NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_ENABLE_MOCK_API=false` (see [Connecting a Real Backend](#connecting-a-real-backend)).
+- Auth: match `src/features/auth/schemas.ts` and `api.ts` to your login, refresh and "me" endpoints. Tokens are opaque strings (JWT or not); if your backend reads them from another header or scheme, set `authHeader` / `authScheme` where `apiClient` is created in `src/lib/api-client.ts`.
+- Permissions: use your backend's `resource.action` names in `src/config/navigation.ts` and in the pages' `PermissionGuard`s.
+
+**3. The reference modules** (`items`, `kiosk`, `dashboard`): keep the ones that fit, adapt them or delete them. They depend on each other, so delete in this order:
+
+| To remove   | Delete                                                      | Then edit                                                                                                       |
+| ----------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `dashboard` | `src/features/dashboard/`, `src/app/(dashboard)/dashboard/` | `src/features/kiosk/hooks.ts` (drop the `dashboardKeys` invalidation)                                           |
+| `kiosk`     | `src/features/kiosk/`, `src/app/(kiosk)/`                   | `src/features/dashboard/mock-handlers.ts` reads kiosk orders: remove `dashboard` first, or give it its own data |
+| `items`     | `src/features/items/`, `src/app/(dashboard)/items/`         | `kiosk` and `dashboard` use its categories and data: remove them first, or replace those types                  |
+
+For each removed module, also remove its entry in `src/config/navigation.ts`, its handlers in `src/mocks/index.ts`, its message group in `src/lib/i18n/messages/en.ts` and `id.ts` (`npm run check` points at leftovers), and its end-to-end specs in `e2e/`.
+
+**4. Demo data**
+
+- Demo accounts live in `src/features/auth/mock-handlers.ts`. With `NEXT_PUBLIC_ENABLE_MOCK_API=false` neither they nor any mock code is in the production bundle; keep the mock for local development or delete `src/mocks/` and the `*/mock-handlers.ts` files.
+
+**5. Deployment and housekeeping**
+
+- Pick a build mode ([Build Modes](#build-modes)); delete `deploy/iis/` or `deploy/docker/` if unused.
+- Public site? Remove the `robots` metadata in `src/app/layout.tsx` and `src/app/robots.ts` (the template asks search engines to stay away).
+- Error tracking: plug your tracker into `setErrorReporter` (`src/lib/report-error.ts`).
+- Security headers: add a Content-Security-Policy for your domains in `next.config.ts`.
+- CI: the workflow runs on `master`; change the branch in `.github/workflows/ci.yml` if yours differs.
+- `docs/ROADMAP.md` describes how the template was built: replace it with your project's plan. Keep `docs/ARCHITECTURE.md` for the decisions you inherit.
+
 ## Build Modes
 
 The build target is chosen with `BUILD_OUTPUT` (environment variable or `.env.local`):

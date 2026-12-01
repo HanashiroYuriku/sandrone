@@ -18,6 +18,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 10. Offline kiosk sales        | Done   |
 | 11. Internationalization       | Done   |
 | 12. Dashboard report export    | Done   |
+| 13. Production hardening       | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -133,6 +134,17 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 - **Dashboard**: an **Export** button next to the period (Excel or PDF) with three sections: KPI summary against the previous period, daily revenue, sales by category with each category's share. Text and dates follow the active language; amounts stay numbers.
 - PDF footers ("Page 1 of 3", "Exported …") are translated.
 - **Tests**: unit tests for the report content (KPI changes, shares, both languages), multi-sheet workbooks and multi-section PDFs; an end-to-end test downloads both formats in both build modes.
+
+## 13. Production hardening (done)
+
+Found by a review of the finished template:
+
+- **Mock code out of production bundles**: with `NEXT_PUBLIC_ENABLE_MOCK_API=false`, the mock backend, its seed data and the demo accounts were still in the JavaScript (verified by searching the build output). The mock is now loaded with `import()` behind an inline `process.env` test, which the bundler drops when the mock is off; the same search now finds nothing. With the mock on, it loads on the first request.
+- **Security headers** in `server`/`standalone` mode (`next.config.ts`): `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`; `X-Powered-By` removed. CSP left to each project.
+- **No indexing**: `robots: noindex` metadata and a `robots.txt` that disallows everything (both build modes).
+- **One error reporting hook**: `reportError` / `setErrorReporter` (`src/lib/report-error.ts`), used by the error boundaries, the API client (5xx and malformed responses), queries and mutations that throw non-API errors, and IndexedDB failures.
+- **Configurable auth header**: `authHeader` and `authScheme` on the API client, for backends that don't use `Authorization: Bearer`.
+- **README**: "Starting a New Project" checklist, including the order to remove the reference modules in.
 
 ## Later (not scheduled)
 

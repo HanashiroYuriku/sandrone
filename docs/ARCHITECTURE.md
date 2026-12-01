@@ -246,6 +246,13 @@ and `Intl.PluralRules`; Indonesian needs only `other`.
 Strings that are not UI (permission names, role names, data from the backend, mock server
 messages) are not translated.
 
+### 27. Production defaults
+
+- **Mock code is compiled out** when `NEXT_PUBLIC_ENABLE_MOCK_API` is "false" or "0" (see the pitfall below on how).
+- **Security headers** are sent by Next.js in the server modes and by the host for static exports (`deploy/docker/nginx.conf`). A Content-Security-Policy depends on the project's API and asset domains, so the template doesn't guess one.
+- **Not indexed**: admin, ERP and kiosk apps sit behind a sign-in, so `noindex` metadata and a disallow-all `robots.txt` are the default.
+- **Errors are reported in one place** (`reportError`). Only what points at a bug or an outage is reported: render errors, 5xx, responses that broke their schema, non-API exceptions in queries and mutations, storage failures. Validation errors, 401/403/404 and offline are expected and stay out of the tracker.
+
 ## Known pitfalls
 
 - **lucide-react v1 renamed some icons**: `TriangleAlert` → `TriangleExclamationPoint`,
@@ -281,6 +288,7 @@ messages) are not translated.
 - **Nothing imported by a Server Component may import React hooks.** `src/lib/utils.ts` (used by Server Components) reads the language, so the language store uses `zustand/vanilla`; the hooks live in `src/lib/i18n/react.tsx`. Importing `zustand`'s `create` there breaks the build with "useSyncExternalStore ... Client Components".
 - **shadcn primitives were edited for i18n**: `dialog.tsx`, `sheet.tsx` ("Close") and `sidebar.tsx` (toggle and mobile sheet labels) call `useTranslations`. Re-apply after `shadcn add ... --overwrite`.
 - **Page metadata titles stay in the default language** in the prerendered HTML; `I18nProvider` sets `document.title` in the active language after load, and keeps it there with a `MutationObserver`, because Next.js rewrites the title from metadata on client navigations, sometimes after React effects have run.
+- **Dropping code with an env flag needs the literal.** `if (process.env.NEXT_PUBLIC_X !== "false") { await import(...) }` is removed from the bundle when X is "false", because Next.js inlines the value and the minifier folds the comparison. The same test through an imported constant (`if (FLAG)`) is not folded across modules, so the code ships anyway. Check by building with the flag off and searching `out/_next` for a string from the code that should be gone.
 - **Next.js renders a route announcer with `role="alert"`.** In tests, find form errors by their text, not with `getByRole("alert")`, which matches both.
 - **Playwright fixtures and `react-hooks/rules-of-hooks`**: the fixture callback named `use` looks like React's `use` hook to ESLint, so the rule is off for `e2e/**`.
 - **Real timers in Vitest**: a test that waited for `AbortSignal.timeout()` to fire passed alone but hung when other tests ran first in the same worker. The timeout test makes the transport throw a `TimeoutError` instead; the client's handling is what is under test, not the runtime's timers.

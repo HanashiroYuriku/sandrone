@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createMockFetch, mockError, mockJson, type MockHandler } from "@/mocks/mock-fetch";
+import {
+  createMockFetch,
+  mockError,
+  mockJson,
+  mockSuccess,
+  type MockHandler,
+} from "@/mocks/mock-fetch";
 
 beforeEach(() => {
   // The mock resolves relative URLs against the page origin.
@@ -75,10 +81,27 @@ describe("createMockFetch", () => {
   it("mockError builds the error envelope", async () => {
     const response = mockError(422, "Invalid", { code: "VALIDATION", errors: { a: ["b"] } });
     expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
+    expect(await response.json()).toMatchObject({
+      status: "UNPROCESSABLE_ENTITY",
       message: "Invalid",
       code: "VALIDATION",
-      errors: { a: ["b"] },
+      errorField: { a: "b" },
+      requestId: expect.any(String),
+    });
+  });
+
+  it("mockSuccess builds the success envelope", async () => {
+    const response = mockSuccess([1], {
+      httpStatus: 201,
+      message: "Created",
+      meta: { totalRecords: 1 },
+    });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      status: "SUCCESS",
+      message: "Created",
+      data: [1],
+      meta: { totalRecords: 1 },
     });
   });
 });

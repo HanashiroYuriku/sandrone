@@ -77,4 +77,22 @@ describe("applyServerErrors", () => {
       message: "Failed to fetch",
     });
   });
+
+  it("renames server fields to form fields", () => {
+    const { setError, typed } = setup();
+    const error = new ApiError({
+      status: 422,
+      message: "Invalid",
+      fieldErrors: { newPassword: ["Too short"] },
+    });
+
+    applyServerErrors(error, typed, { fields: ["password"], rename: { newPassword: "password" } });
+
+    expect(setError).toHaveBeenCalledTimes(1);
+    expect(setError).toHaveBeenCalledWith(
+      "password",
+      { type: "server", message: "Too short" },
+      { shouldFocus: true },
+    );
+  });
 });

@@ -165,6 +165,8 @@ describe("errors", () => {
     const error = await catchError(client.post("/auth/register", {}));
     expect(error.fieldErrors).toEqual({ email: ["Email must be a valid email address"] });
     expect(error.message).toBe("validation failed");
+    // The envelope's status kind doubles as the error code.
+    expect(error.code).toBe("UNPROCESSABLE_ENTITY");
   });
 
   it("normalizes array-shaped validation errors with nested paths", async () => {

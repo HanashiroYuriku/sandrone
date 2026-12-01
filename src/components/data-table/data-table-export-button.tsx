@@ -12,22 +12,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getErrorMessage } from "@/lib/api-client";
-
-export type ExportFormat = "csv" | "xlsx";
-
-const FORMAT_LABELS: Record<ExportFormat, string> = {
-  csv: "CSV (.csv)",
-  xlsx: "Excel (.xlsx)",
-};
+import { EXPORT_FORMAT_LABELS, type ExportFormat } from "@/lib/export";
 
 interface DataTableExportButtonProps {
   /**
-   * Builds and downloads the file. Usually fetches every matching row (not just the
-   * current page) and calls `exportCsv` from `@/lib/export`. For "xlsx", plug in a
-   * spreadsheet library; the template ships CSV only.
+   * Builds and downloads the file, usually with `exportRows(format, rows, columns, …)`
+   * from `@/lib/export`. To export every matching row (not just the current page), fetch
+   * them here first.
    */
   onExport: (format: ExportFormat) => unknown;
-  /** One format renders a plain button; several render a menu. */
+  /** One format renders a plain button; several (the default) render a menu. */
   formats?: readonly ExportFormat[];
   label?: string;
   disabled?: boolean;
@@ -36,7 +30,7 @@ interface DataTableExportButtonProps {
 /** Export trigger with a pending state; a failed export shows an error toast. */
 export function DataTableExportButton({
   onExport,
-  formats = ["csv"],
+  formats = ["csv", "xlsx", "pdf"],
   label = "Export",
   disabled = false,
 }: DataTableExportButtonProps) {
@@ -93,7 +87,7 @@ export function DataTableExportButton({
       <DropdownMenuContent align="end">
         {formats.map((format) => (
           <DropdownMenuItem key={format} onSelect={() => void run(format)}>
-            {FORMAT_LABELS[format]}
+            {EXPORT_FORMAT_LABELS[format]}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

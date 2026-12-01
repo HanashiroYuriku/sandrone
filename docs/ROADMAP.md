@@ -19,6 +19,7 @@ Design decisions behind the finished work are recorded in [ARCHITECTURE.md](ARCH
 | 11. Internationalization       | Done   |
 | 12. Dashboard report export    | Done   |
 | 13. Production hardening       | Done   |
+| 14. Accessibility checks       | Done   |
 
 ## Phase 1 — Foundation (done)
 
@@ -145,6 +146,15 @@ Found by a review of the finished template:
 - **One error reporting hook**: `reportError` / `setErrorReporter` (`src/lib/report-error.ts`), used by the error boundaries, the API client (5xx and malformed responses), queries and mutations that throw non-API errors, and IndexedDB failures.
 - **Configurable auth header**: `authHeader` and `authScheme` on the API client, for backends that don't use `Authorization: Bearer`.
 - **README**: "Starting a New Project" checklist, including the order to remove the reference modules in.
+
+## 14. Accessibility checks (done)
+
+- **`e2e/a11y.spec.ts`** (`@axe-core/playwright`): sign-in (with and without errors), dashboard, items table with a selection, item form with errors, and kiosk with a cart, each in light and dark mode, against WCAG 2.1 A and AA.
+- **Fixed what it found**:
+  - Status colors in light mode had too little contrast for small text: `--success` 4.35:1 → 5.11:1 on white, `--destructive` 3.99:1 → 4.87:1 on its own tint (destructive buttons).
+  - Accessible names that didn't contain the visible text (WCAG 2.5.3): the language button, the header search button and the kiosk product tiles now take their name from what is shown.
+  - The cart totals `<dl>` contained a separator element.
+- **API client** also reads field errors from an `errorField` map (Go-style `{ status, message, errorField }` envelopes).
 
 ## Later (not scheduled)
 

@@ -460,7 +460,7 @@ Each feature's endpoints live in its `api.ts`, and responses are validated by it
 ## Testing
 
 - **Unit tests (Vitest)** sit next to the code they test (`src/lib/api-client.test.ts`) and cover framework-free code: the API client, permissions, list query, forms, CSV, Excel and PDF export, pricing, schemas and the mock backend. They run in Node in about a second, as part of `npm run check`.
-- **End-to-end tests (Playwright)** in `e2e/` drive the real app in a browser against production builds, once for the `server` build and once for the static `export`, because core features must work in both. Every test also fails on any console error.
+- **End-to-end tests (Playwright)** in `e2e/` drive the real app in a browser against production builds, once for the `server` build and once for the static `export`, because core features must work in both. Every test also fails on any console error, and `e2e/a11y.spec.ts` scans the main screens with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2.1 A/AA problems (contrast, names, roles, ARIA) in light and dark mode.
 
 ```bash
 npx playwright install chromium        # once

@@ -18,6 +18,8 @@ export interface ListParams {
   pageSize: number;
   search?: string;
   sort?: SortParam[];
+  /** Multi-select filters keyed by field, e.g. `{ status: ["active", "draft"] }`. */
+  filters?: Record<string, string[]>;
 }
 
 export interface PaginationMeta {

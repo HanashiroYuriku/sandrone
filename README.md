@@ -10,6 +10,8 @@ Sandrone is a frontend base template built on Next.js (App Router) and TypeScrip
 Every part of the template is plain, editable code owned by the developer: no forced SDK, no black-box abstractions.
 
 > **Status:** all five build phases complete. See [docs/ROADMAP.md](docs/ROADMAP.md) for what was built and what may come later.
+>
+> **Using an AI agent?** This project includes an [AGENTS.md](AGENTS.md). Many agents read it by themselves. If yours does not, ask it: "Read AGENTS.md, then help me use this template."
 
 ## Technical Specifications
 
@@ -82,6 +84,7 @@ sandrone/
 │   ├── providers/           # AppProviders: theme, nuqs, React Query, tooltips, toaster, API setup
 │   └── types/               # Shared API contracts: PaginatedResponse<T>, ListParams, ...
 ├── .env.example             # Environment variables template
+├── AGENTS.md                # Guide for AI agents (CLAUDE.md points to it)
 ├── components.json          # shadcn/ui CLI configuration
 ├── next.config.ts           # Build mode switch (BUILD_OUTPUT)
 └── package.json

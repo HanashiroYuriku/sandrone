@@ -10,6 +10,8 @@ Sandrone is a frontend base template built on Next.js (App Router) and TypeScrip
 Every part of the template is plain, editable code owned by the developer: no forced SDK, no black-box abstractions.
 
 > **Status:** all five build phases complete. See [docs/ROADMAP.md](docs/ROADMAP.md) for what was built and what may come later.
+>
+> **Using an AI agent?** This project includes an [AGENTS.md](AGENTS.md). Many agents read it by themselves. If yours does not, ask it: "Read AGENTS.md, then help me use this template."
 
 ## Technical Specifications
 
@@ -82,6 +84,7 @@ sandrone/
 │   ├── providers/           # AppProviders: theme, nuqs, React Query, tooltips, toaster, API setup
 │   └── types/               # Shared API contracts: PaginatedResponse<T>, ListParams, ...
 ├── .env.example             # Environment variables template
+├── AGENTS.md                # Guide for AI agents (CLAUDE.md points to it)
 ├── components.json          # shadcn/ui CLI configuration
 ├── next.config.ts           # Build mode switch (BUILD_OUTPUT)
 └── package.json
@@ -510,5 +513,7 @@ CI runs the same steps, so a push that passes locally passes there.
   Implemented the template's foundation, core library and UI integration under the author's direction, verifying every phase with type checks, linting and builds.
 - **Gemini** - _AI Pair Programmer_
   Served as a technical consultant and coding assistant, providing architectural insights and collaborative debugging throughout the development journey.
+- **Yuriku & Agents** - _Personal AI team, powered by Claude_
+  Tokiha (Application Maintainer): checks this README against the shared format, and its entry in the shared project list.
 
   **Disclaimer:** _The name Sandrone used in this template is inspired by a character from Genshin Impact. This project is open-source, purely for personal/educational purposes, and is not affiliated with, endorsed, or sponsored by HoYoverse/Cognosphere._

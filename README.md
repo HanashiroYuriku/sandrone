@@ -513,5 +513,7 @@ CI runs the same steps, so a push that passes locally passes there.
   Implemented the template's foundation, core library and UI integration under the author's direction, verifying every phase with type checks, linting and builds.
 - **Gemini** - _AI Pair Programmer_
   Served as a technical consultant and coding assistant, providing architectural insights and collaborative debugging throughout the development journey.
+- **Yuriku & Agents** - _Personal AI team, powered by Claude_
+  Tokiha (Application Maintainer): checks this README against the shared format, and its entry in the shared project list.
 
   **Disclaimer:** _The name Sandrone used in this template is inspired by a character from Genshin Impact. This project is open-source, purely for personal/educational purposes, and is not affiliated with, endorsed, or sponsored by HoYoverse/Cognosphere._
